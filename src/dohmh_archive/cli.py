@@ -219,29 +219,29 @@ def _cmd_fetch(args: argparse.Namespace) -> int:
 def _build_from_csv_or_fetch(
     *,
     csv_arg: str | None,
-    output_dir: Path,
+    stage_dir: Path,
+    raw_dir: Path | None,
     csv_url: str,
     metadata_url: str,
     validation: ValidationConfig,
     compression_level: int,
-    keep_csv: bool,
 ) -> SnapshotBuildResult:
     if csv_arg is not None:
         csv_path = Path(csv_arg)
         return build_snapshot(
             csv_path,
-            output_dir,
+            stage_dir,
             csv_url=csv_url,
             metadata_url=metadata_url,
             validation=validation,
             compression_level=compression_level,
         )
 
-    if keep_csv:
-        download = fetch_snapshot(output_dir / "raw", csv_url=csv_url, metadata_url=metadata_url)
+    if raw_dir is not None:
+        download = fetch_snapshot(raw_dir, csv_url=csv_url, metadata_url=metadata_url)
         return build_snapshot(
             download.csv_path,
-            output_dir,
+            stage_dir,
             csv_sha256=download.csv_sha256,
             csv_bytes=download.csv_bytes,
             fetched_at=download.fetched_at,
@@ -256,7 +256,7 @@ def _build_from_csv_or_fetch(
         download = fetch_snapshot(Path(tmp), csv_url=csv_url, metadata_url=metadata_url)
         return build_snapshot(
             download.csv_path,
-            output_dir,
+            stage_dir,
             csv_sha256=download.csv_sha256,
             csv_bytes=download.csv_bytes,
             fetched_at=download.fetched_at,
@@ -270,43 +270,57 @@ def _build_from_csv_or_fetch(
 
 def _cmd_snapshot(args: argparse.Namespace) -> int:
     output_dir = Path(args.output_dir)
-    snapshot = _build_from_csv_or_fetch(
-        csv_arg=args.csv,
-        output_dir=output_dir,
-        csv_url=args.csv_url,
-        metadata_url=args.metadata_url,
-        validation=_validation_from_args(args),
-        compression_level=args.compression_level,
-        keep_csv=args.keep_csv,
-    )
+    raw_dir = output_dir / "raw" if args.keep_csv else None
 
-    local_manifest_path = output_dir / "manifest.json"
-    current_manifest = load_manifest(local_manifest_path)
-    decision = evaluate_publish_decision(
-        current_manifest,
-        record_date=snapshot.record_date,
-        csv_sha256=snapshot.csv_sha256,
-        force=args.force,
-    )
-    if decision.should_publish:
-        updated_manifest = update_manifest(current_manifest, snapshot)
-        stage_local_archive(
-            snapshot=snapshot,
-            output_dir=output_dir,
-            manifest=updated_manifest,
-            hf_repo_id=args.hf_repo_id or "lowlydba/dohmh-restaurant-inspection-archive",
-            update_latest=decision.update_latest,
+    with tempfile.TemporaryDirectory(prefix="dohmh-stage-") as stage_tmp:
+        snapshot = _build_from_csv_or_fetch(
+            csv_arg=args.csv,
+            stage_dir=Path(stage_tmp),
+            raw_dir=raw_dir,
+            csv_url=args.csv_url,
+            metadata_url=args.metadata_url,
+            validation=_validation_from_args(args),
+            compression_level=args.compression_level,
         )
+
+        local_manifest_path = output_dir / "manifest.json"
+        current_manifest = load_manifest(local_manifest_path)
+        decision = evaluate_publish_decision(
+            current_manifest,
+            record_date=snapshot.record_date,
+            csv_sha256=snapshot.csv_sha256,
+            force=args.force,
+        )
+
+        dest_dir = output_dir / "snapshots" / f"record_date={snapshot.record_date}"
+        reported_parquet: Path | None = (
+            dest_dir / "inspections.parquet"
+            if (dest_dir / "inspections.parquet").exists()
+            else None
+        )
+        reported_metadata: Path | None = (
+            dest_dir / "metadata.json" if (dest_dir / "metadata.json").exists() else None
+        )
+
+        if decision.should_publish:
+            updated_manifest = update_manifest(current_manifest, snapshot)
+            reported_parquet, reported_metadata = stage_local_archive(
+                snapshot=snapshot,
+                output_dir=output_dir,
+                manifest=updated_manifest,
+                hf_repo_id=args.hf_repo_id or "lowlydba/dohmh-restaurant-inspection-archive",
+                update_latest=decision.update_latest,
+            )
 
     _emit_output(
         {
             "record_date": snapshot.record_date,
             "row_count": snapshot.row_count,
             "distinct_camis": snapshot.distinct_camis,
-            "parquet_path": str(snapshot.parquet_path),
+            "parquet_path": str(reported_parquet) if reported_parquet is not None else None,
             "parquet_bytes": snapshot.parquet_bytes,
             "parquet_sha256": snapshot.parquet_sha256,
-            "metadata_path": str(snapshot.metadata_path),
+            "metadata_path": str(reported_metadata) if reported_metadata is not None else None,
             "manifest_updated": decision.should_publish,
             "decision_reason": decision.reason,
         },
@@ -372,32 +386,42 @@ def _publish_snapshot(
             update_manifest(base_manifest, snapshot) if decision.should_publish else base_manifest
         )
 
-    if output_dir is not None and decision.should_publish:
-        stage_local_archive(
-            snapshot=snapshot,
-            output_dir=output_dir,
-            manifest=manifest,
-            hf_repo_id=effective_hf_repo,
-            update_latest=decision.update_latest,
+    reported_parquet: Path | None = snapshot.parquet_path
+    if output_dir is not None:
+        dest_parquet = (
+            output_dir / "snapshots" / f"record_date={snapshot.record_date}" / "inspections.parquet"
         )
+        if decision.should_publish:
+            reported_parquet, _ = stage_local_archive(
+                snapshot=snapshot,
+                output_dir=output_dir,
+                manifest=manifest,
+                hf_repo_id=effective_hf_repo,
+                update_latest=decision.update_latest,
+            )
+        else:
+            reported_parquet = dest_parquet if dest_parquet.exists() else None
 
-    if s3_uri is not None and decision.should_publish:
+    mirror_eligible = decision.should_publish or decision.already_archived_identical
+    if s3_uri is not None and mirror_eligible:
+        mirror_update_latest = manifest.get("latest_record_date") == snapshot.record_date
         mirrored_keys = mirror_to_source_coop(
             snapshot=snapshot,
             manifest=manifest,
             s3_uri=s3_uri,
             hf_repo_id=effective_hf_repo,
-            update_latest=decision.update_latest,
+            update_latest=mirror_update_latest,
             endpoint_url=source_coop_endpoint_url,
             region_name=source_coop_region,
             dry_run=dry_run,
+            force=force,
         )
 
     return {
         "record_date": snapshot.record_date,
         "row_count": snapshot.row_count,
         "distinct_camis": snapshot.distinct_camis,
-        "parquet_path": str(snapshot.parquet_path),
+        "parquet_path": str(reported_parquet) if reported_parquet is not None else None,
         "parquet_bytes": snapshot.parquet_bytes,
         "parquet_sha256": snapshot.parquet_sha256,
         "should_publish": decision.should_publish,
@@ -431,26 +455,29 @@ def _cmd_publish(args: argparse.Namespace) -> int:
 
 def _cmd_run(args: argparse.Namespace) -> int:
     output_dir = Path(args.output_dir)
-    snapshot = _build_from_csv_or_fetch(
-        csv_arg=args.csv,
-        output_dir=output_dir,
-        csv_url=args.csv_url,
-        metadata_url=args.metadata_url,
-        validation=_validation_from_args(args),
-        compression_level=args.compression_level,
-        keep_csv=args.keep_csv,
-    )
-    summary = _publish_snapshot(
-        snapshot,
-        output_dir=output_dir,
-        hf_repo_id=args.hf_repo_id,
-        hf_token=args.hf_token,
-        source_coop_s3_uri=args.source_coop_s3_uri,
-        source_coop_endpoint_url=args.source_coop_endpoint_url,
-        source_coop_region=args.source_coop_region,
-        dry_run=args.dry_run,
-        force=args.force,
-    )
+    raw_dir = output_dir / "raw" if args.keep_csv else None
+
+    with tempfile.TemporaryDirectory(prefix="dohmh-stage-") as stage_tmp:
+        snapshot = _build_from_csv_or_fetch(
+            csv_arg=args.csv,
+            stage_dir=Path(stage_tmp),
+            raw_dir=raw_dir,
+            csv_url=args.csv_url,
+            metadata_url=args.metadata_url,
+            validation=_validation_from_args(args),
+            compression_level=args.compression_level,
+        )
+        summary = _publish_snapshot(
+            snapshot,
+            output_dir=output_dir,
+            hf_repo_id=args.hf_repo_id,
+            hf_token=args.hf_token,
+            source_coop_s3_uri=args.source_coop_s3_uri,
+            source_coop_endpoint_url=args.source_coop_endpoint_url,
+            source_coop_region=args.source_coop_region,
+            dry_run=args.dry_run,
+            force=args.force,
+        )
     _emit_output(summary, as_json=args.json)
     return 0
 

@@ -19,6 +19,7 @@ class PublishDecision:
     should_publish: bool
     reason: str
     update_latest: bool
+    already_archived_identical: bool = False
 
 
 def empty_manifest() -> dict[str, Any]:
@@ -74,6 +75,7 @@ def evaluate_publish_decision(
                 should_publish=False,
                 reason=f"record_date {record_date} already archived with identical CSV hash",
                 update_latest=False,
+                already_archived_identical=True,
             )
         return PublishDecision(
             should_publish=False,

@@ -44,6 +44,7 @@ jobs:
         run: uv sync --locked --no-dev --group release
 
       - name: Run Python Semantic Release
+        id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NOOP: ${{ inputs.noop }}
@@ -56,3 +57,10 @@ jobs:
           else
             uv run semantic-release "${args[@]}"
           fi
+
+      - name: Upload release distributions
+        if: steps.release.outputs.released == 'true' && inputs.noop != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: uv run semantic-release publish --tag "${RELEASE_TAG}"

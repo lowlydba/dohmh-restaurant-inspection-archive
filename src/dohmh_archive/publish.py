@@ -65,6 +65,13 @@ class HfApiProtocol(Protocol):
 
 
 class S3ClientProtocol(Protocol):
+    def get_object(
+        self,
+        *,
+        Bucket: str,
+        Key: str,
+    ) -> dict[str, Any]: ...
+
     def upload_file(
         self,
         Filename: str,
@@ -264,6 +271,66 @@ def _join_s3_key(prefix: str, relative_path: str) -> str:
     return f"{prefix}/{clean_rel}" if prefix else clean_rel
 
 
+def _is_s3_missing_error(exc: Exception) -> bool:
+    if isinstance(exc, (FileNotFoundError, KeyError)):
+        return True
+    response = getattr(exc, "response", None)
+    if isinstance(response, dict):
+        code = str(response.get("Error", {}).get("Code", ""))
+        status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+        return code in {"NoSuchKey", "404", "NotFound"} or (
+            isinstance(status, int) and status == 404
+        )
+    return False
+
+
+def fetch_s3_manifest(
+    client: S3ClientProtocol,
+    bucket: str,
+    prefix: str,
+) -> dict[str, Any]:
+    """Download manifest.json from an S3 mirror if present, otherwise return an empty manifest."""
+    key = _join_s3_key(prefix, "manifest.json")
+    logger.info("Checking remote manifest.json at s3://%s/%s", bucket, key)
+    try:
+        response = client.get_object(Bucket=bucket, Key=key)
+    except Exception as exc:
+        if _is_s3_missing_error(exc):
+            logger.info("No existing mirror manifest.json at s3://%s/%s", bucket, key)
+            return empty_manifest()
+        raise
+
+    body = response["Body"].read()
+    raw_text = body.decode("utf-8") if isinstance(body, (bytes, bytearray)) else str(body)
+    manifest: dict[str, Any] = json.loads(raw_text)
+    logger.info(
+        "Loaded mirror manifest.json (%d snapshots, latest=%s)",
+        len(manifest.get("snapshots", [])),
+        manifest.get("latest_record_date"),
+    )
+    return manifest
+
+
+def _build_s3_client(
+    *,
+    endpoint_url: str | None,
+    region_name: str | None,
+) -> S3ClientProtocol:
+    try:
+        import boto3
+    except ImportError as exc:
+        raise RuntimeError(
+            "boto3 is required for Source Cooperative mirroring; "
+            "install with 'uv sync --extra mirror'"
+        ) from exc
+    client_kwargs: dict[str, Any] = {}
+    if endpoint_url is not None and endpoint_url != "":
+        client_kwargs["endpoint_url"] = endpoint_url
+    if region_name is not None and region_name != "":
+        client_kwargs["region_name"] = region_name
+    return boto3.client("s3", **client_kwargs)
+
+
 def mirror_to_source_coop(
     *,
     snapshot: SnapshotBuildResult,
@@ -274,9 +341,26 @@ def mirror_to_source_coop(
     endpoint_url: str | None = None,
     region_name: str | None = None,
     dry_run: bool = False,
+    force: bool = False,
     s3_client: S3ClientProtocol | None = None,
 ) -> tuple[str, ...]:
     bucket, prefix = parse_s3_uri(s3_uri)
+
+    client: S3ClientProtocol | None = s3_client
+    if client is None and not dry_run:
+        client = _build_s3_client(endpoint_url=endpoint_url, region_name=region_name)
+
+    if client is not None:
+        mirror_manifest = fetch_s3_manifest(client, bucket, prefix)
+        mirror_decision = evaluate_publish_decision(
+            mirror_manifest,
+            record_date=snapshot.record_date,
+            csv_sha256=snapshot.csv_sha256,
+            force=force,
+        )
+        if not mirror_decision.should_publish:
+            logger.info("Skipping Source Cooperative mirror: %s", mirror_decision.reason)
+            return ()
 
     with tempfile.TemporaryDirectory(prefix="dohmh-sc-stage-") as tmp:
         stage_dir = Path(tmp)
@@ -289,6 +373,7 @@ def mirror_to_source_coop(
             encoding="utf-8",
         )
 
+        # Upload manifest.json last so an interrupted mirror leaves it missing and repairable.
         uploads: list[tuple[Path, str, str]] = [
             (
                 snapshot.parquet_path,
@@ -300,11 +385,6 @@ def mirror_to_source_coop(
             (
                 snapshot.metadata_path,
                 _join_s3_key(prefix, f"snapshots/record_date={snapshot.record_date}/metadata.json"),
-                "application/json",
-            ),
-            (
-                manifest_path,
-                _join_s3_key(prefix, "manifest.json"),
                 "application/json",
             ),
             (
@@ -321,6 +401,13 @@ def mirror_to_source_coop(
                     "application/vnd.apache.parquet",
                 )
             )
+        uploads.append(
+            (
+                manifest_path,
+                _join_s3_key(prefix, "manifest.json"),
+                "application/json",
+            )
+        )
 
         uploaded_keys = tuple(key for _, key, _ in uploads)
         if dry_run:
@@ -332,22 +419,7 @@ def mirror_to_source_coop(
             )
             return uploaded_keys
 
-        client = s3_client
-        if client is None:
-            try:
-                import boto3
-            except ImportError as exc:
-                raise RuntimeError(
-                    "boto3 is required for Source Cooperative mirroring; "
-                    "install with 'uv sync --extra mirror'"
-                ) from exc
-            client_kwargs: dict[str, Any] = {}
-            if endpoint_url is not None and endpoint_url != "":
-                client_kwargs["endpoint_url"] = endpoint_url
-            if region_name is not None and region_name != "":
-                client_kwargs["region_name"] = region_name
-            client = boto3.client("s3", **client_kwargs)
-
+        assert client is not None
         logger.info("Mirroring %d objects to s3://%s", len(uploads), bucket)
         for local_file, key, content_type in uploads:
             logger.info("Uploading s3://%s/%s", bucket, key)
@@ -369,8 +441,18 @@ def stage_local_archive(
     manifest: dict[str, Any],
     hf_repo_id: str,
     update_latest: bool,
-) -> Path:
-    """Write manifest.json, README.md, and latest/inspections.parquet into output_dir."""
+) -> tuple[Path, Path]:
+    """Install dated snapshot files, manifest.json, README.md, and latest/ into output_dir."""
+    snapshot_dir = output_dir / "snapshots" / f"record_date={snapshot.record_date}"
+    snapshot_dir.mkdir(parents=True, exist_ok=True)
+
+    dest_parquet = snapshot_dir / "inspections.parquet"
+    dest_metadata = snapshot_dir / "metadata.json"
+    if snapshot.parquet_path.resolve() != dest_parquet.resolve():
+        shutil.copy2(snapshot.parquet_path, dest_parquet)
+    if snapshot.metadata_path.resolve() != dest_metadata.resolve():
+        shutil.copy2(snapshot.metadata_path, dest_metadata)
+
     manifest_path = output_dir / "manifest.json"
     save_manifest(manifest, manifest_path)
 
@@ -383,6 +465,6 @@ def stage_local_archive(
     if update_latest:
         latest_dir = output_dir / "latest"
         latest_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(snapshot.parquet_path, latest_dir / "inspections.parquet")
+        shutil.copy2(dest_parquet, latest_dir / "inspections.parquet")
 
-    return manifest_path
+    return dest_parquet, dest_metadata

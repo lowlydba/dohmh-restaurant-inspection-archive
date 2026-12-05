@@ -119,6 +119,7 @@ def download_csv(
                     if content_length_raw and content_length_raw.isdigit()
                     else None
                 )
+                content_encoding = response.headers.get("Content-Encoding")
                 with tmp_path.open("wb") as out:
                     while True:
                         chunk = response.read(DEFAULT_CHUNK_SIZE)
@@ -141,6 +142,14 @@ def download_csv(
                             else:
                                 logger.info("Downloading CSV: %.1f MiB downloaded", mib)
                             next_progress += PROGRESS_LOG_INTERVAL_BYTES
+                if (
+                    content_length is not None
+                    and not content_encoding
+                    and total_bytes != content_length
+                ):
+                    raise OSError(
+                        f"Incomplete CSV download: received {total_bytes} of {content_length} bytes"
+                    )
             tmp_path.replace(destination)
             elapsed = time.monotonic() - started
             digest = hasher.hexdigest()

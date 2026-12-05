@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -215,8 +216,14 @@ def test_publish_to_huggingface_skips_when_already_archived(tmp_path: Path) -> N
 
 
 class _FakeS3Client:
-    def __init__(self) -> None:
+    def __init__(self, objects: dict[str, bytes] | None = None) -> None:
+        self.objects: dict[str, bytes] = dict(objects or {})
         self.uploads: list[tuple[str, str, str]] = []
+
+    def get_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:
+        if Key not in self.objects:
+            raise KeyError(Key)
+        return {"Body": io.BytesIO(self.objects[Key])}
 
     def upload_file(
         self,
@@ -226,10 +233,13 @@ class _FakeS3Client:
         ExtraArgs: dict[str, Any] | None = None,
     ) -> None:
         content_type = (ExtraArgs or {}).get("ContentType", "")
+        self.objects[Key] = Path(Filename).read_bytes()
         self.uploads.append((Bucket, Key, content_type))
 
 
-def test_mirror_to_source_coop_uploads_expected_s3_keys(tmp_path: Path) -> None:
+def test_mirror_to_source_coop_uploads_manifest_last_and_skips_when_present(
+    tmp_path: Path,
+) -> None:
     snap = _build_local_fake_snapshot(tmp_path, "2026-12-04", "csv-1")
     manifest = update_manifest(empty_manifest(), snap)
     fake_s3 = _FakeS3Client()
@@ -250,8 +260,21 @@ def test_mirror_to_source_coop_uploads_expected_s3_keys(tmp_path: Path) -> None:
         "lowlydba/dohmh-inspections/manifest.json",
         "lowlydba/dohmh-inspections/README.md",
     }
+    assert keys[-1] == "lowlydba/dohmh-inspections/manifest.json"
     assert len(fake_s3.uploads) == 5
     assert all(bucket == "us-west-2.opendata.source.coop" for bucket, _, _ in fake_s3.uploads)
+
+    # A second call sees manifest.json already contains record_date and skips re-uploading.
+    skipped_keys = mirror_to_source_coop(
+        snapshot=snap,
+        manifest=manifest,
+        s3_uri="s3://us-west-2.opendata.source.coop/lowlydba/dohmh-inspections",
+        hf_repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+        update_latest=True,
+        s3_client=fake_s3,
+    )
+    assert skipped_keys == ()
+    assert len(fake_s3.uploads) == 5
 
 
 def test_parse_s3_uri_rejects_invalid_scheme() -> None:
