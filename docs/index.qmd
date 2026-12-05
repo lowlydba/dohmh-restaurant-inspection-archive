@@ -21,16 +21,16 @@ NYC Open Data overwrites the city's restaurant inspection table daily, which rem
 
 ```{mermaid}
 flowchart LR
-  NYC["NYC Open Data<br/>Daily CSV"] --> PIPE["dohmh-archive<br/>Validate + Parquet"]
-  PIPE --> HF["Hugging Face<br/>Dated snapshots + latest/"]
+  NYC["NYC Open Data<br/>Ephemeral daily CSV<br/>(overwritten in place)"] -->|Capture before overwrite| PIPE["dohmh-archive<br/>Validate + Zstd Parquet"]
+  PIPE -->|Append-only partitions| HF["Hugging Face Dataset<br/>Day 1 + Day 2 + ... + Day N<br/>(+ latest/ pointer)"]
   HF -->|HTTP range reads| SITE["This Site<br/>DuckDB-WASM + Plot"]
 ```
 
 ```{=html}
 <div class="overview-grid">
   <div class="overview-card">
-    <div class="overview-card-title">1. Daily archive pipeline</div>
-    <p class="overview-card-desc">Downloads the CSV extract and view metadata, validates row bounds and required columns, writes Parquet with raw sentinels intact, and publishes immutable partitions by <code>record_date</code>.</p>
+    <div class="overview-card-title">1. Append-only daily archive</div>
+    <p class="overview-card-desc">Captures each ephemeral CSV extract and view metadata before NYC Open Data overwrites it, validates schema and row bounds, and appends an immutable Parquet partition by <code>record_date</code>.</p>
   </div>
   <div class="overview-card">
     <div class="overview-card-title">2. Browser-side analysis</div>

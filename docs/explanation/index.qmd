@@ -2,13 +2,24 @@
 title: "Explanation"
 ---
 
-Background on why NYC's restaurant inspection dataset requires external daily archiving, how DOHMH semantics behave in the raw data, and why this site pairs Quarto with DuckDB-WASM.
+Background on why NYC's restaurant inspection dataset requires an append-only archive, how the project is structured, what quirks exist in DOHMH records, and how Quarto pairs with DuckDB-WASM.
 
-## Why archive this dataset
+## Why archive an ephemeral civic dataset
 
-NYC Open Data overwrites the restaurant inspection table every day. Closed establishments leave the feed over time, and dismissed violations disappear after adjudication. These overwrites make the live endpoint unreliable for longitudinal work. DOHMH notes that the live table does not fit historical analysis, and the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje) state that "Older versions of data sets will not be retained."
+NYC Open Data refreshes the restaurant inspection table every day and overwrites it in place. Closed establishments leave the feed over time, and dismissed violations disappear after adjudication. These daily overwrites erase change over time, which makes the live table unreliable for longitudinal questions. DOHMH notes that the live table does not fit historical analysis, and the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje) state that "Older versions of data sets will not be retained."
 
-The pipeline downloads the daily CSV and view metadata, validates the schema and row bounds, and writes a Zstd Parquet file with raw semantics intact. It then publishes immutable dated snapshots to a public Hugging Face dataset (with an optional S3 mirror to Source Cooperative). Storing Parquet on Hugging Face keeps the Git repository small and lets DuckDB or PyArrow query each snapshot over HTTP.
+Most public analyses of DOHMH inspections treat the portal export as a single point-in-time snapshot. This project treats that ephemeral table as an append-only time series instead. Each day, the pipeline downloads the CSV extract and view metadata before the next overwrite, validates the schema and row bounds, and writes a Zstd Parquet file with raw semantics intact. It then appends an immutable `record_date=YYYY-MM-DD` partition to a public Hugging Face dataset (with an optional S3 mirror to Source Cooperative). Storing Parquet on Hugging Face keeps the Git repository small and lets anyone query individual snapshots or the full history over HTTP with DuckDB or PyArrow.
+
+## Project scope and status
+
+Treating an overwritten public table as an append-only archive lets people inspect what changes over time: where permitted establishments wait for a first inspection, how grade counts shift after re-inspection or adjudication, and how neighborhood density and cuisine mix change across NTAs.
+
+Keeping the data in public Parquet files and querying it in the browser with DuckDB-WASM keeps maintenance low after launch. There is no application database or API server to operate, and anyone can verify a chart by running the underlying SQL directly on the site or against the Hugging Face dataset.
+
+Current status:
+
+- Part 1 (live): automated daily capture workflow, append-only Hugging Face Parquet archive with raw sentinels preserved, CLI and Python API docs, and the browser-based [Archive Explorer](../analysis/index.qmd).
+- Part 2 (in progress): accumulate daily snapshots, backfill historical DOHMH extracts, and add neighborhood timeline maps and establishment presence-window analysis in [Neighborhood Timelines](../analysis/timelines.qmd).
 
 ## Known data quirks
 
@@ -25,8 +36,8 @@ Quarto builds documentation and analysis into one static site on GitHub Pages. V
 
 ```{mermaid}
 flowchart LR
-  NYC["NYC Open Data<br/>Live CSV + view metadata"] -->|Daily snapshot workflow| PIPE["dohmh-archive<br/>Validate + Zstd Parquet"]
-  PIPE -->|Dated partitions + latest/| HF["Hugging Face Dataset<br/>Parquet + manifest.json"]
+  NYC["NYC Open Data<br/>Ephemeral daily CSV<br/>(overwritten in place)"] -->|Daily snapshot workflow| PIPE["dohmh-archive<br/>Validate + Zstd Parquet"]
+  PIPE -->|Append-only partitions + latest/| HF["Hugging Face Dataset<br/>Day 1 + Day 2 + ... + Day N"]
   PIPE -.->|Optional S3 mirror| SC["Source Cooperative"]
   REPO["GitHub Repository<br/>docs/ + src/"] -->|Docs workflow<br/>quartodoc + quarto render| GHP["GitHub Pages<br/>Static HTML + OJS"]
   GHP -->|Static site| BROWSER["Visitor Browser<br/>DuckDB-WASM + Plot"]
