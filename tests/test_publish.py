@@ -85,11 +85,23 @@ class _FakeCommitInfo:
     commit_url: str
 
 
+@dataclass
+class _FakeRepoInfo:
+    sha: str
+
+
 class _FakeHfApi:
-    def __init__(self, existing_manifest: dict[str, Any] | None, tmp_path: Path) -> None:
+    def __init__(
+        self,
+        existing_manifest: dict[str, Any] | None,
+        tmp_path: Path,
+        head_sha: str = "deadbeef1234567890",
+    ) -> None:
         self._existing_manifest = existing_manifest
         self._tmp_path = tmp_path
+        self._head_sha = head_sha
         self.created_repos: list[str] = []
+        self.download_revisions: list[str | None] = []
         self.commits: list[dict[str, Any]] = []
 
     def create_repo(
@@ -102,7 +114,18 @@ class _FakeHfApi:
     ) -> None:
         self.created_repos.append(repo_id)
 
-    def hf_hub_download(self, *, repo_id: str, filename: str, repo_type: str) -> str:
+    def repo_info(self, *, repo_id: str, repo_type: str) -> _FakeRepoInfo:
+        return _FakeRepoInfo(sha=self._head_sha)
+
+    def hf_hub_download(
+        self,
+        *,
+        repo_id: str,
+        filename: str,
+        repo_type: str,
+        revision: str | None = None,
+    ) -> str:
+        self.download_revisions.append(revision)
         if self._existing_manifest is None:
             raise EntryNotFoundError("not found")
         path = self._tmp_path / "remote_manifest.json"
@@ -116,6 +139,7 @@ class _FakeHfApi:
         repo_type: str,
         operations: list[Any],
         commit_message: str,
+        parent_commit: str | None = None,
     ) -> _FakeCommitInfo:
         self.commits.append(
             {
@@ -123,6 +147,7 @@ class _FakeHfApi:
                 "repo_type": repo_type,
                 "paths": [op.path_in_repo for op in operations],
                 "commit_message": commit_message,
+                "parent_commit": parent_commit,
             }
         )
         return _FakeCommitInfo(commit_url=f"https://huggingface.co/datasets/{repo_id}/commit/abc")
@@ -130,7 +155,7 @@ class _FakeHfApi:
 
 def test_publish_to_huggingface_uploads_expected_files(tmp_path: Path) -> None:
     snap = _build_local_fake_snapshot(tmp_path, "2026-12-04", "csv-1")
-    fake_api = _FakeHfApi(existing_manifest=None, tmp_path=tmp_path)
+    fake_api = _FakeHfApi(existing_manifest=None, tmp_path=tmp_path, head_sha="abc123head")
 
     result = publish_to_huggingface(
         snapshot=snap,
@@ -140,7 +165,9 @@ def test_publish_to_huggingface_uploads_expected_files(tmp_path: Path) -> None:
 
     assert result.published is True
     assert result.commit_url is not None
+    assert fake_api.download_revisions == ["abc123head"]
     assert len(fake_api.commits) == 1
+    assert fake_api.commits[0]["parent_commit"] == "abc123head"
     assert set(fake_api.commits[0]["paths"]) == {
         "snapshots/record_date=2026-12-04/inspections.parquet",
         "snapshots/record_date=2026-12-04/metadata.json",

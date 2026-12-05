@@ -38,12 +38,20 @@ class HfApiProtocol(Protocol):
         private: bool,
     ) -> Any: ...
 
+    def repo_info(
+        self,
+        *,
+        repo_id: str,
+        repo_type: str,
+    ) -> Any: ...
+
     def hf_hub_download(
         self,
         *,
         repo_id: str,
         filename: str,
         repo_type: str,
+        revision: str | None = None,
     ) -> str: ...
 
     def create_commit(
@@ -53,6 +61,7 @@ class HfApiProtocol(Protocol):
         repo_type: str,
         operations: list[CommitOperationAdd],
         commit_message: str,
+        parent_commit: str | None = None,
     ) -> Any: ...
 
 
@@ -75,7 +84,26 @@ class PublishResult:
     mirrored_keys: tuple[str, ...] = ()
 
 
-def fetch_hf_manifest(api: HfApiProtocol, repo_id: str) -> dict[str, Any]:
+def fetch_hf_head_sha(api: HfApiProtocol, repo_id: str) -> str | None:
+    """Return the current HEAD commit SHA of a Hugging Face dataset repo, or None if absent."""
+    try:
+        info = api.repo_info(repo_id=repo_id, repo_type="dataset")
+    except RepositoryNotFoundError:
+        return None
+    except HfHubHTTPError as exc:
+        if exc.response is not None and exc.response.status_code == 404:
+            return None
+        raise
+    sha = getattr(info, "sha", None)
+    return str(sha) if sha else None
+
+
+def fetch_hf_manifest(
+    api: HfApiProtocol,
+    repo_id: str,
+    *,
+    revision: str | None = None,
+) -> dict[str, Any]:
     """Download manifest.json from Hugging Face if it exists, otherwise return an empty manifest."""
     logger.info("Checking remote manifest.json on Hugging Face dataset %s", repo_id)
     try:
@@ -83,6 +111,7 @@ def fetch_hf_manifest(api: HfApiProtocol, repo_id: str) -> dict[str, Any]:
             repo_id=repo_id,
             filename="manifest.json",
             repo_type="dataset",
+            revision=revision,
         )
     except (EntryNotFoundError, RepositoryNotFoundError):
         logger.info("No existing remote manifest.json found; starting new manifest")
@@ -152,7 +181,9 @@ def publish_to_huggingface(
         logger.info("Ensuring Hugging Face dataset repo %s exists", repo_id)
         hf_api.create_repo(repo_id=repo_id, repo_type="dataset", exist_ok=True, private=False)
 
-    current_manifest = fetch_hf_manifest(hf_api, repo_id)
+    # Pin manifest read and commit to one HEAD SHA so concurrent runs cannot clobber manifest.json.
+    parent_commit = fetch_hf_head_sha(hf_api, repo_id)
+    current_manifest = fetch_hf_manifest(hf_api, repo_id, revision=parent_commit)
     decision = evaluate_publish_decision(
         current_manifest,
         record_date=snapshot.record_date,
@@ -204,6 +235,7 @@ def publish_to_huggingface(
             repo_type="dataset",
             operations=operations,
             commit_message=f"Archive DOHMH inspection snapshot {snapshot.record_date}",
+            parent_commit=parent_commit,
         )
 
     commit_url = getattr(commit_info, "commit_url", None)
