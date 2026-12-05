@@ -38,13 +38,32 @@ from dohmh_archive.transform import (
 logger = logging.getLogger("dohmh_archive")
 
 
-def _configure_logging(verbose: bool) -> None:
-    level = logging.DEBUG if verbose else logging.INFO
+_NOISY_THIRD_PARTY_LOGGERS = (
+    "httpx",
+    "httpx2",
+    "httpcore",
+    "httpcore2",
+    "urllib3",
+)
+
+
+def _configure_logging(*, verbose: bool, quiet: bool) -> None:
+    if quiet:
+        level = logging.WARNING
+    elif verbose:
+        level = logging.DEBUG
+    else:
+        level = logging.INFO
+
     logging.basicConfig(
         level=level,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
         stream=sys.stderr,
+        force=True,
     )
+    if not verbose:
+        for name in _NOISY_THIRD_PARTY_LOGGERS:
+            logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def _add_validation_args(parser: argparse.ArgumentParser) -> None:
@@ -474,7 +493,13 @@ def build_parser() -> argparse.ArgumentParser:
         description="Build, validate, inspect, and publish NYC DOHMH inspection Parquet archives.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("-v", "--verbose", action="store_true", help="Enable debug logging.")
+    verbosity_group = parser.add_mutually_exclusive_group()
+    verbosity_group.add_argument(
+        "-v", "--verbose", action="store_true", help="Enable debug logging."
+    )
+    verbosity_group.add_argument(
+        "-q", "--quiet", action="store_true", help="Suppress progress logs (warnings/errors only)."
+    )
 
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -576,7 +601,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    _configure_logging(args.verbose)
+    _configure_logging(verbose=args.verbose, quiet=args.quiet)
     try:
         return int(args.handler(args))
     except (ValidationError, FileNotFoundError, ValueError) as exc:

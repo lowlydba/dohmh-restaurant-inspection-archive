@@ -77,6 +77,7 @@ class PublishResult:
 
 def fetch_hf_manifest(api: HfApiProtocol, repo_id: str) -> dict[str, Any]:
     """Download manifest.json from Hugging Face if it exists, otherwise return an empty manifest."""
+    logger.info("Checking remote manifest.json on Hugging Face dataset %s", repo_id)
     try:
         local_path = api.hf_hub_download(
             repo_id=repo_id,
@@ -84,13 +85,21 @@ def fetch_hf_manifest(api: HfApiProtocol, repo_id: str) -> dict[str, Any]:
             repo_type="dataset",
         )
     except (EntryNotFoundError, RepositoryNotFoundError):
+        logger.info("No existing remote manifest.json found; starting new manifest")
         return empty_manifest()
     except HfHubHTTPError as exc:
         if exc.response is not None and exc.response.status_code == 404:
+            logger.info("No existing remote manifest.json found; starting new manifest")
             return empty_manifest()
         raise
 
-    return json.loads(Path(local_path).read_text(encoding="utf-8"))
+    manifest: dict[str, Any] = json.loads(Path(local_path).read_text(encoding="utf-8"))
+    logger.info(
+        "Loaded remote manifest.json (%d snapshots, latest=%s)",
+        len(manifest.get("snapshots", [])),
+        manifest.get("latest_record_date"),
+    )
+    return manifest
 
 
 def build_hf_commit_operations(
@@ -140,6 +149,7 @@ def publish_to_huggingface(
 ) -> PublishResult:
     hf_api: HfApiProtocol = api or HfApi(token=token or os.environ.get("HF_TOKEN"))
     if ensure_repo and not dry_run:
+        logger.info("Ensuring Hugging Face dataset repo %s exists", repo_id)
         hf_api.create_repo(repo_id=repo_id, repo_type="dataset", exist_ok=True, private=False)
 
     current_manifest = fetch_hf_manifest(hf_api, repo_id)
@@ -182,6 +192,13 @@ def publish_to_huggingface(
             update_latest=decision.update_latest,
         )
 
+        logger.info(
+            "Uploading %d files to Hugging Face dataset %s (record_date=%s, update_latest=%s)",
+            len(operations),
+            repo_id,
+            snapshot.record_date,
+            decision.update_latest,
+        )
         commit_info = hf_api.create_commit(
             repo_id=repo_id,
             repo_type="dataset",
@@ -297,7 +314,9 @@ def mirror_to_source_coop(
                 client_kwargs["region_name"] = region_name
             client = boto3.client("s3", **client_kwargs)
 
+        logger.info("Mirroring %d objects to s3://%s", len(uploads), bucket)
         for local_file, key, content_type in uploads:
+            logger.info("Uploading s3://%s/%s", bucket, key)
             client.upload_file(
                 str(local_file),
                 bucket,

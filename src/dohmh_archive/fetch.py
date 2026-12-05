@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_TIMEOUT_SECONDS = 120
 DEFAULT_MAX_RETRIES = 3
 DEFAULT_CHUNK_SIZE = 1024 * 1024
+PROGRESS_LOG_INTERVAL_BYTES = 25 * 1024 * 1024
 USER_AGENT = f"dohmh-restaurant-inspection-archive/{__version__}"
 
 
@@ -70,10 +71,11 @@ def fetch_source_metadata(
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     max_retries: int = DEFAULT_MAX_RETRIES,
 ) -> dict[str, Any]:
+    logger.info("Fetching Socrata view metadata from %s", metadata_url)
     with _urlopen_with_retry(metadata_url, timeout=timeout, max_retries=max_retries) as response:
         raw_meta = json.load(response)
 
-    return {
+    metadata = {
         "id": raw_meta.get("id"),
         "name": raw_meta.get("name"),
         "attribution": raw_meta.get("attribution"),
@@ -83,6 +85,13 @@ def fetch_source_metadata(
         "publicationDate": raw_meta.get("publicationDate"),
         "columnCount": len(raw_meta.get("columns", [])),
     }
+    logger.info(
+        "Fetched metadata for dataset %s (rowsUpdatedAt=%s, columns=%d)",
+        metadata["id"],
+        metadata["rowsUpdatedAt"],
+        metadata["columnCount"],
+    )
+    return metadata
 
 
 def download_csv(
@@ -99,8 +108,17 @@ def download_csv(
     for attempt in range(1, max_retries + 1):
         hasher = hashlib.sha256()
         total_bytes = 0
+        next_progress = PROGRESS_LOG_INTERVAL_BYTES
+        started = time.monotonic()
         try:
+            logger.info("Downloading CSV from %s", csv_url)
             with _urlopen_with_retry(csv_url, timeout=timeout, max_retries=1) as response:
+                content_length_raw = response.headers.get("Content-Length")
+                content_length = (
+                    int(content_length_raw)
+                    if content_length_raw and content_length_raw.isdigit()
+                    else None
+                )
                 with tmp_path.open("wb") as out:
                     while True:
                         chunk = response.read(DEFAULT_CHUNK_SIZE)
@@ -109,8 +127,30 @@ def download_csv(
                         out.write(chunk)
                         hasher.update(chunk)
                         total_bytes += len(chunk)
+                        if total_bytes >= next_progress:
+                            mib = total_bytes / (1024 * 1024)
+                            if content_length:
+                                total_mib = content_length / (1024 * 1024)
+                                pct = (total_bytes / content_length) * 100
+                                logger.info(
+                                    "Downloading CSV: %.1f / %.1f MiB (%.0f%%)",
+                                    mib,
+                                    total_mib,
+                                    pct,
+                                )
+                            else:
+                                logger.info("Downloading CSV: %.1f MiB downloaded", mib)
+                            next_progress += PROGRESS_LOG_INTERVAL_BYTES
             tmp_path.replace(destination)
-            return hasher.hexdigest(), total_bytes
+            elapsed = time.monotonic() - started
+            digest = hasher.hexdigest()
+            logger.info(
+                "Downloaded CSV: %.1f MiB in %.1fs (sha256=%s)",
+                total_bytes / (1024 * 1024),
+                elapsed,
+                digest[:12],
+            )
+            return digest, total_bytes
         except (urllib.error.URLError, TimeoutError, OSError, RuntimeError) as exc:
             last_error = exc
             if tmp_path.exists():

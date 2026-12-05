@@ -6,6 +6,7 @@ import csv
 import datetime as dt
 import json
 import logging
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeAlias
@@ -135,6 +136,7 @@ def load_and_validate_csv(
     validation: ValidationConfig | None = None,
 ) -> tuple[pa.Table, list[str]]:
     cfg = validation or ValidationConfig()
+    logger.info("Reading and validating CSV %s", csv_path)
     _, unexpected_columns = _inspect_csv_header(csv_path)
 
     # Read every required column as raw string with only "" treated as null so
@@ -197,6 +199,9 @@ def load_and_validate_csv(
             f"Found {record_date_col.null_count} null values in required column 'record_date'"
         )
 
+    logger.info(
+        "Validated %s rows across %s distinct camis", f"{row_count:,}", f"{distinct_camis:,}"
+    )
     return table, unexpected_columns
 
 
@@ -218,6 +223,7 @@ def build_snapshot(
     validation: ValidationConfig | None = None,
     compression_level: int = 3,
 ) -> SnapshotBuildResult:
+    started = time.monotonic()
     if csv_sha256 is None or csv_bytes is None:
         csv_sha256, csv_bytes = sha256_file(csv_path)
 
@@ -244,6 +250,12 @@ def build_snapshot(
     parquet_path = snapshot_dir / "inspections.parquet"
     metadata_path = snapshot_dir / "metadata.json"
 
+    logger.info(
+        "Writing Zstd Parquet snapshot (record_date=%s, level=%d) to %s",
+        record_date,
+        compression_level,
+        parquet_path,
+    )
     pq.write_table(
         table,
         parquet_path,
@@ -309,6 +321,15 @@ def build_snapshot(
     }
 
     metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    elapsed = time.monotonic() - started
+    logger.info(
+        "Built snapshot %s: %.1f MiB Parquet (%s sentinel rows, %s zero-coord rows) in %.1fs",
+        record_date,
+        parquet_bytes / (1024 * 1024),
+        f"{uninspected_sentinel_rows:,}",
+        f"{zero_coordinate_rows:,}",
+        elapsed,
+    )
 
     return SnapshotBuildResult(
         record_date=record_date,

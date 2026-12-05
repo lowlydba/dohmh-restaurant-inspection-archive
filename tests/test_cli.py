@@ -103,3 +103,53 @@ def test_cli_run_requires_hf_repo_without_dry_run(tmp_path: Path) -> None:
         ]
     )
     assert rc == 1
+
+
+def test_cli_progress_logging_writes_to_stderr_and_respects_quiet(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv_path = _write_csv(tmp_path / "source.csv", SAMPLE_ROWS)
+
+    rc = main(
+        [
+            "snapshot",
+            "--csv",
+            str(csv_path),
+            "--output-dir",
+            str(tmp_path / "out-normal"),
+            "--min-rows",
+            "1",
+            "--max-rows",
+            "100",
+            "--min-distinct-camis",
+            "1",
+            "--json",
+        ]
+    )
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["record_date"] == "2026-12-04"
+    assert "Reading and validating CSV" in captured.err
+    assert "Built snapshot 2026-12-04" in captured.err
+
+    rc_quiet = main(
+        [
+            "--quiet",
+            "snapshot",
+            "--csv",
+            str(csv_path),
+            "--output-dir",
+            str(tmp_path / "out-quiet"),
+            "--min-rows",
+            "1",
+            "--max-rows",
+            "100",
+            "--min-distinct-camis",
+            "1",
+            "--json",
+        ]
+    )
+    assert rc_quiet == 0
+    quiet_captured = capsys.readouterr()
+    assert json.loads(quiet_captured.out)["record_date"] == "2026-12-04"
+    assert quiet_captured.err == ""
