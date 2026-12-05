@@ -19,10 +19,11 @@ from dohmh_archive.manifest import (
     PublishDecision,
     empty_manifest,
     evaluate_publish_decision,
+    load_manifest,
     save_manifest,
     update_manifest,
 )
-from dohmh_archive.transform import SnapshotBuildResult
+from dohmh_archive.transform import SnapshotBuildResult, load_snapshot_result
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,7 @@ class PublishResult:
     decision: PublishDecision
     manifest: dict[str, Any]
     commit_url: str | None = None
+    head_sha: str | None = None
     mirrored_keys: tuple[str, ...] = ()
 
 
@@ -201,7 +203,12 @@ def publish_to_huggingface(
     )
     if not decision.should_publish:
         logger.info("Skipping Hugging Face publish: %s", decision.reason)
-        return PublishResult(published=False, decision=decision, manifest=current_manifest)
+        return PublishResult(
+            published=False,
+            decision=decision,
+            manifest=current_manifest,
+            head_sha=parent_commit,
+        )
 
     updated_manifest = update_manifest(current_manifest, snapshot)
 
@@ -212,7 +219,12 @@ def publish_to_huggingface(
             repo_id,
             decision.update_latest,
         )
-        return PublishResult(published=False, decision=decision, manifest=updated_manifest)
+        return PublishResult(
+            published=False,
+            decision=decision,
+            manifest=updated_manifest,
+            head_sha=parent_commit,
+        )
 
     with tempfile.TemporaryDirectory(prefix="dohmh-hf-stage-") as tmp:
         stage_dir = Path(tmp)
@@ -248,13 +260,52 @@ def publish_to_huggingface(
         )
 
     commit_url = getattr(commit_info, "commit_url", None)
+    commit_oid = getattr(commit_info, "oid", None)
+    new_head_sha = str(commit_oid) if commit_oid else parent_commit
     logger.info("Published record_date=%s to Hugging Face: %s", snapshot.record_date, commit_url)
     return PublishResult(
         published=True,
         decision=decision,
         manifest=updated_manifest,
         commit_url=commit_url,
+        head_sha=new_head_sha,
     )
+
+
+def download_hf_snapshot(
+    *,
+    repo_id: str,
+    record_date: str,
+    destination_dir: Path,
+    revision: str | None = None,
+    token: str | None = None,
+    api: HfApiProtocol | None = None,
+) -> SnapshotBuildResult:
+    """Download an accepted dated Parquet and metadata.json from a pinned HF revision."""
+    hf_api: HfApiProtocol = api or HfApi(token=token)
+    logger.info(
+        "Downloading accepted snapshot record_date=%s from Hugging Face dataset %s (revision=%s)",
+        record_date,
+        repo_id,
+        revision or "main",
+    )
+    parquet_src = hf_api.hf_hub_download(
+        repo_id=repo_id,
+        filename=f"snapshots/record_date={record_date}/inspections.parquet",
+        repo_type="dataset",
+        revision=revision,
+    )
+    metadata_src = hf_api.hf_hub_download(
+        repo_id=repo_id,
+        filename=f"snapshots/record_date={record_date}/metadata.json",
+        repo_type="dataset",
+        revision=revision,
+    )
+    snap_dir = destination_dir / "snapshots" / f"record_date={record_date}"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(parquet_src, snap_dir / "inspections.parquet")
+    shutil.copy2(metadata_src, snap_dir / "metadata.json")
+    return load_snapshot_result(snap_dir)
 
 
 def parse_s3_uri(s3_uri: str) -> tuple[str, str]:
@@ -334,10 +385,8 @@ def _build_s3_client(
 def mirror_to_source_coop(
     *,
     snapshot: SnapshotBuildResult,
-    manifest: dict[str, Any],
     s3_uri: str,
     hf_repo_id: str,
-    update_latest: bool,
     endpoint_url: str | None = None,
     region_name: str | None = None,
     dry_run: bool = False,
@@ -361,15 +410,20 @@ def mirror_to_source_coop(
         if not mirror_decision.should_publish:
             logger.info("Skipping Source Cooperative mirror: %s", mirror_decision.reason)
             return ()
+    else:
+        mirror_manifest = empty_manifest()
+
+    updated_mirror_manifest = update_manifest(mirror_manifest, snapshot)
+    mirror_update_latest = updated_mirror_manifest["latest_record_date"] == snapshot.record_date
 
     with tempfile.TemporaryDirectory(prefix="dohmh-sc-stage-") as tmp:
         stage_dir = Path(tmp)
         manifest_path = stage_dir / "manifest.json"
-        save_manifest(manifest, manifest_path)
+        save_manifest(updated_mirror_manifest, manifest_path)
 
         dataset_card_path = stage_dir / "README.md"
         dataset_card_path.write_text(
-            render_dataset_card(hf_repo_id=hf_repo_id, manifest=manifest),
+            render_dataset_card(hf_repo_id=hf_repo_id, manifest=updated_mirror_manifest),
             encoding="utf-8",
         )
 
@@ -393,7 +447,7 @@ def mirror_to_source_coop(
                 "text/markdown; charset=utf-8",
             ),
         ]
-        if update_latest:
+        if mirror_update_latest:
             uploads.append(
                 (
                     snapshot.parquet_path,
@@ -438,11 +492,9 @@ def stage_local_archive(
     *,
     snapshot: SnapshotBuildResult,
     output_dir: Path,
-    manifest: dict[str, Any],
     hf_repo_id: str,
-    update_latest: bool,
 ) -> tuple[Path, Path]:
-    """Install dated snapshot files, manifest.json, README.md, and latest/ into output_dir."""
+    """Install dated snapshot files and update output_dir's own manifest, README, and latest/."""
     snapshot_dir = output_dir / "snapshots" / f"record_date={snapshot.record_date}"
     snapshot_dir.mkdir(parents=True, exist_ok=True)
 
@@ -454,15 +506,17 @@ def stage_local_archive(
         shutil.copy2(snapshot.metadata_path, dest_metadata)
 
     manifest_path = output_dir / "manifest.json"
-    save_manifest(manifest, manifest_path)
+    local_manifest = load_manifest(manifest_path)
+    updated_local_manifest = update_manifest(local_manifest, snapshot)
+    save_manifest(updated_local_manifest, manifest_path)
 
     card_path = output_dir / "README.md"
     card_path.write_text(
-        render_dataset_card(hf_repo_id=hf_repo_id, manifest=manifest),
+        render_dataset_card(hf_repo_id=hf_repo_id, manifest=updated_local_manifest),
         encoding="utf-8",
     )
 
-    if update_latest:
+    if updated_local_manifest["latest_record_date"] == snapshot.record_date:
         latest_dir = output_dir / "latest"
         latest_dir.mkdir(parents=True, exist_ok=True)
         shutil.copy2(dest_parquet, latest_dir / "inspections.parquet")

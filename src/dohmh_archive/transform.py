@@ -65,6 +65,32 @@ class SnapshotBuildResult:
     metadata: dict[str, Any]
 
 
+def load_snapshot_result(snapshot_dir: Path) -> SnapshotBuildResult:
+    """Load an existing staged snapshot directory containing Parquet and metadata.json."""
+    parquet_path = snapshot_dir / "inspections.parquet"
+    metadata_path = snapshot_dir / "metadata.json"
+    if not parquet_path.exists():
+        raise FileNotFoundError(f"Missing Parquet file: {parquet_path}")
+    if not metadata_path.exists():
+        raise FileNotFoundError(f"Missing metadata file: {metadata_path}")
+
+    metadata: dict[str, Any] = json.loads(metadata_path.read_text(encoding="utf-8"))
+    parquet_sha256, parquet_bytes = sha256_file(parquet_path)
+    source = metadata.get("source", {})
+    return SnapshotBuildResult(
+        record_date=str(metadata["record_date"]),
+        parquet_path=parquet_path,
+        metadata_path=metadata_path,
+        parquet_sha256=parquet_sha256,
+        parquet_bytes=parquet_bytes,
+        csv_sha256=str(source.get("csv_sha256", "")),
+        csv_bytes=int(source.get("csv_bytes", 0)),
+        row_count=int(metadata["row_count"]),
+        distinct_camis=int(metadata["distinct_camis"]),
+        metadata=metadata,
+    )
+
+
 def _inspect_csv_header(csv_path: Path) -> tuple[list[str], list[str]]:
     with csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
         reader = csv.reader(fh)

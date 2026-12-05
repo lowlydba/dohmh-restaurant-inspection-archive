@@ -51,16 +51,18 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          args=(version --no-commit --no-changelog --tag --push --vcs-release)
+          args=(version --no-commit --no-changelog --skip-build --tag --push --vcs-release)
           if [[ "${NOOP}" == "true" ]]; then
             uv run semantic-release --noop "${args[@]}"
           else
             uv run semantic-release "${args[@]}"
           fi
 
-      - name: Upload release distributions
+      - name: Build and upload release distributions
         if: steps.release.outputs.released == 'true' && inputs.noop != true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
-        run: uv run semantic-release publish --tag "${RELEASE_TAG}"
+        run: |
+          uv build
+          uv run semantic-release publish --tag "${RELEASE_TAG}"

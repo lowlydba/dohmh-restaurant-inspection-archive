@@ -6,7 +6,7 @@ import io
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 import httpx2
 import pytest
@@ -16,9 +16,11 @@ from huggingface_hub.errors import EntryNotFoundError, RepositoryNotFoundError
 from dohmh_archive.dataset_card import render_dataset_card
 from dohmh_archive.manifest import empty_manifest, update_manifest
 from dohmh_archive.publish import (
+    download_hf_snapshot,
     mirror_to_source_coop,
     parse_s3_uri,
     publish_to_huggingface,
+    stage_local_archive,
 )
 from dohmh_archive.transform import SnapshotBuildResult
 
@@ -237,44 +239,110 @@ class _FakeS3Client:
         self.uploads.append((Bucket, Key, content_type))
 
 
-def test_mirror_to_source_coop_uploads_manifest_last_and_skips_when_present(
+def test_mirror_to_source_coop_tracks_own_manifest_and_latest(
     tmp_path: Path,
 ) -> None:
-    snap = _build_local_fake_snapshot(tmp_path, "2026-12-04", "csv-1")
-    manifest = update_manifest(empty_manifest(), snap)
+    snap_new = _build_local_fake_snapshot(tmp_path / "b", "2026-12-04", "csv-2")
+    snap_old = _build_local_fake_snapshot(tmp_path / "a", "2026-12-01", "csv-1")
     fake_s3 = _FakeS3Client()
 
-    keys = mirror_to_source_coop(
-        snapshot=snap,
-        manifest=manifest,
+    keys_new = mirror_to_source_coop(
+        snapshot=snap_new,
         s3_uri="s3://us-west-2.opendata.source.coop/lowlydba/dohmh-inspections",
         hf_repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
-        update_latest=True,
         s3_client=fake_s3,
     )
 
-    assert set(keys) == {
+    assert set(keys_new) == {
         "lowlydba/dohmh-inspections/snapshots/record_date=2026-12-04/inspections.parquet",
         "lowlydba/dohmh-inspections/snapshots/record_date=2026-12-04/metadata.json",
         "lowlydba/dohmh-inspections/latest/inspections.parquet",
         "lowlydba/dohmh-inspections/manifest.json",
         "lowlydba/dohmh-inspections/README.md",
     }
-    assert keys[-1] == "lowlydba/dohmh-inspections/manifest.json"
-    assert len(fake_s3.uploads) == 5
-    assert all(bucket == "us-west-2.opendata.source.coop" for bucket, _, _ in fake_s3.uploads)
+    assert keys_new[-1] == "lowlydba/dohmh-inspections/manifest.json"
+    s3_manifest = json.loads(
+        fake_s3.objects["lowlydba/dohmh-inspections/manifest.json"].decode("utf-8")
+    )
+    assert [s["record_date"] for s in s3_manifest["snapshots"]] == ["2026-12-04"]
 
-    # A second call sees manifest.json already contains record_date and skips re-uploading.
+    # Re-mirroring the same date skips.
     skipped_keys = mirror_to_source_coop(
-        snapshot=snap,
-        manifest=manifest,
+        snapshot=snap_new,
         s3_uri="s3://us-west-2.opendata.source.coop/lowlydba/dohmh-inspections",
         hf_repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
-        update_latest=True,
         s3_client=fake_s3,
     )
     assert skipped_keys == ()
-    assert len(fake_s3.uploads) == 5
+
+    # Mirroring an older snapshot uploads it without clobbering latest/.
+    keys_old = mirror_to_source_coop(
+        snapshot=snap_old,
+        s3_uri="s3://us-west-2.opendata.source.coop/lowlydba/dohmh-inspections",
+        hf_repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+        s3_client=fake_s3,
+    )
+    assert "lowlydba/dohmh-inspections/latest/inspections.parquet" not in keys_old
+    assert keys_old[-1] == "lowlydba/dohmh-inspections/manifest.json"
+    s3_manifest_after = json.loads(
+        fake_s3.objects["lowlydba/dohmh-inspections/manifest.json"].decode("utf-8")
+    )
+    assert [s["record_date"] for s in s3_manifest_after["snapshots"]] == [
+        "2026-12-01",
+        "2026-12-04",
+    ]
+    assert s3_manifest_after["latest_record_date"] == "2026-12-04"
+
+
+def test_download_hf_snapshot_fetches_pinned_revision(tmp_path: Path) -> None:
+    src_snap = _build_local_fake_snapshot(tmp_path / "remote", "2026-12-04", "csv-1")
+
+    class _DownloadHfApi(_FakeHfApi):
+        @override
+        def hf_hub_download(
+            self,
+            *,
+            repo_id: str,
+            filename: str,
+            repo_type: str,
+            revision: str | None = None,
+        ) -> str:
+            self.download_revisions.append(revision)
+            if filename.endswith("inspections.parquet"):
+                return str(src_snap.parquet_path)
+            if filename.endswith("metadata.json"):
+                return str(src_snap.metadata_path)
+            raise EntryNotFoundError(filename)
+
+    api = _DownloadHfApi(existing_manifest=None, tmp_path=tmp_path)
+    downloaded = download_hf_snapshot(
+        repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+        record_date="2026-12-04",
+        destination_dir=tmp_path / "dl",
+        revision="pinnedsha123",
+        api=api,
+    )
+
+    assert api.download_revisions == ["pinnedsha123", "pinnedsha123"]
+    assert downloaded.record_date == "2026-12-04"
+    assert downloaded.parquet_path.read_bytes() == b"PAR1fake"
+
+
+def test_stage_local_archive_tracks_only_installed_snapshots(tmp_path: Path) -> None:
+    snap = _build_local_fake_snapshot(tmp_path / "stage", "2026-12-04", "csv-2")
+    out_dir = tmp_path / "out"
+
+    dest_pq, dest_meta = stage_local_archive(
+        snapshot=snap,
+        output_dir=out_dir,
+        hf_repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+    )
+
+    assert dest_pq.exists()
+    assert dest_meta.exists()
+    local_manifest = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert [s["record_date"] for s in local_manifest["snapshots"]] == ["2026-12-04"]
+    assert local_manifest["latest_record_date"] == "2026-12-04"
 
 
 def test_parse_s3_uri_rejects_invalid_scheme() -> None:

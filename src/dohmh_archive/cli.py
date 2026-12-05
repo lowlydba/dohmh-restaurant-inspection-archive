@@ -13,13 +13,13 @@ from pathlib import Path
 from typing import Any
 
 from dohmh_archive import __version__
-from dohmh_archive.fetch import fetch_snapshot, sha256_file
+from dohmh_archive.fetch import fetch_snapshot
 from dohmh_archive.manifest import (
     evaluate_publish_decision,
     load_manifest,
-    update_manifest,
 )
 from dohmh_archive.publish import (
+    download_hf_snapshot,
     mirror_to_source_coop,
     publish_to_huggingface,
     stage_local_archive,
@@ -33,6 +33,7 @@ from dohmh_archive.transform import (
     ValidationConfig,
     ValidationError,
     build_snapshot,
+    load_snapshot_result,
 )
 
 logger = logging.getLogger("dohmh_archive")
@@ -158,29 +159,12 @@ def _validation_from_args(args: argparse.Namespace) -> ValidationConfig:
     )
 
 
-def _load_snapshot_result(snapshot_dir: Path) -> SnapshotBuildResult:
-    parquet_path = snapshot_dir / "inspections.parquet"
-    metadata_path = snapshot_dir / "metadata.json"
-    if not parquet_path.exists():
-        raise FileNotFoundError(f"Missing Parquet file: {parquet_path}")
-    if not metadata_path.exists():
-        raise FileNotFoundError(f"Missing metadata file: {metadata_path}")
-
-    metadata: dict[str, Any] = json.loads(metadata_path.read_text(encoding="utf-8"))
-    parquet_sha256, parquet_bytes = sha256_file(parquet_path)
-    source = metadata.get("source", {})
-    return SnapshotBuildResult(
-        record_date=str(metadata["record_date"]),
-        parquet_path=parquet_path,
-        metadata_path=metadata_path,
-        parquet_sha256=parquet_sha256,
-        parquet_bytes=parquet_bytes,
-        csv_sha256=str(source.get("csv_sha256", "")),
-        csv_bytes=int(source.get("csv_bytes", 0)),
-        row_count=int(metadata["row_count"]),
-        distinct_camis=int(metadata["distinct_camis"]),
-        metadata=metadata,
-    )
+def _try_load_preserved_snapshot(snapshot_dir: Path) -> SnapshotBuildResult | None:
+    if (snapshot_dir / "inspections.parquet").exists() and (
+        snapshot_dir / "metadata.json"
+    ).exists():
+        return load_snapshot_result(snapshot_dir)
+    return None
 
 
 def _emit_output(payload: dict[str, Any], *, as_json: bool) -> None:
@@ -293,33 +277,32 @@ def _cmd_snapshot(args: argparse.Namespace) -> int:
         )
 
         dest_dir = output_dir / "snapshots" / f"record_date={snapshot.record_date}"
-        reported_parquet: Path | None = (
-            dest_dir / "inspections.parquet"
-            if (dest_dir / "inspections.parquet").exists()
-            else None
-        )
-        reported_metadata: Path | None = (
-            dest_dir / "metadata.json" if (dest_dir / "metadata.json").exists() else None
-        )
-
         if decision.should_publish:
-            updated_manifest = update_manifest(current_manifest, snapshot)
             reported_parquet, reported_metadata = stage_local_archive(
                 snapshot=snapshot,
                 output_dir=output_dir,
-                manifest=updated_manifest,
                 hf_repo_id=args.hf_repo_id or "lowlydba/dohmh-restaurant-inspection-archive",
-                update_latest=decision.update_latest,
             )
+            reported_stats = snapshot
+        else:
+            preserved = _try_load_preserved_snapshot(dest_dir)
+            if preserved is not None:
+                reported_parquet = preserved.parquet_path
+                reported_metadata = preserved.metadata_path
+                reported_stats = preserved
+            else:
+                reported_parquet = None
+                reported_metadata = None
+                reported_stats = snapshot
 
     _emit_output(
         {
-            "record_date": snapshot.record_date,
-            "row_count": snapshot.row_count,
-            "distinct_camis": snapshot.distinct_camis,
+            "record_date": reported_stats.record_date,
+            "row_count": reported_stats.row_count,
+            "distinct_camis": reported_stats.distinct_camis,
             "parquet_path": str(reported_parquet) if reported_parquet is not None else None,
-            "parquet_bytes": snapshot.parquet_bytes,
-            "parquet_sha256": snapshot.parquet_sha256,
+            "parquet_bytes": reported_stats.parquet_bytes,
+            "parquet_sha256": reported_stats.parquet_sha256,
             "metadata_path": str(reported_metadata) if reported_metadata is not None else None,
             "manifest_updated": decision.should_publish,
             "decision_reason": decision.reason,
@@ -355,6 +338,7 @@ def _publish_snapshot(
     effective_hf_repo = hf_repo or "lowlydba/dohmh-restaurant-inspection-archive"
     hf_published = False
     commit_url: str | None = None
+    hf_head_sha: str | None = None
     mirrored_keys: tuple[str, ...] = ()
 
     if hf_repo is not None:
@@ -367,8 +351,8 @@ def _publish_snapshot(
         )
         hf_published = hf_result.published
         commit_url = hf_result.commit_url
+        hf_head_sha = hf_result.head_sha
         decision = hf_result.decision
-        manifest = hf_result.manifest
     else:
         local_manifest = (
             load_manifest(output_dir / "manifest.json") if output_dir is not None else None
@@ -382,48 +366,64 @@ def _publish_snapshot(
             csv_sha256=snapshot.csv_sha256,
             force=force,
         )
-        manifest = (
-            update_manifest(base_manifest, snapshot) if decision.should_publish else base_manifest
-        )
 
+    reported_stats = snapshot
     reported_parquet: Path | None = snapshot.parquet_path
     if output_dir is not None:
-        dest_parquet = (
-            output_dir / "snapshots" / f"record_date={snapshot.record_date}" / "inspections.parquet"
-        )
+        dest_dir = output_dir / "snapshots" / f"record_date={snapshot.record_date}"
         if decision.should_publish:
             reported_parquet, _ = stage_local_archive(
                 snapshot=snapshot,
                 output_dir=output_dir,
-                manifest=manifest,
                 hf_repo_id=effective_hf_repo,
-                update_latest=decision.update_latest,
             )
         else:
-            reported_parquet = dest_parquet if dest_parquet.exists() else None
+            preserved = _try_load_preserved_snapshot(dest_dir)
+            if preserved is not None:
+                reported_parquet = preserved.parquet_path
+                reported_stats = preserved
+            else:
+                reported_parquet = None
 
     mirror_eligible = decision.should_publish or decision.already_archived_identical
     if s3_uri is not None and mirror_eligible:
-        mirror_update_latest = manifest.get("latest_record_date") == snapshot.record_date
-        mirrored_keys = mirror_to_source_coop(
-            snapshot=snapshot,
-            manifest=manifest,
-            s3_uri=s3_uri,
-            hf_repo_id=effective_hf_repo,
-            update_latest=mirror_update_latest,
-            endpoint_url=source_coop_endpoint_url,
-            region_name=source_coop_region,
-            dry_run=dry_run,
-            force=force,
-        )
+        if decision.already_archived_identical and hf_repo is not None and not dry_run:
+            # Repair from the accepted HF artifacts so mirror bytes and checksums match HF.
+            with tempfile.TemporaryDirectory(prefix="dohmh-hf-repair-") as repair_tmp:
+                accepted_snapshot = download_hf_snapshot(
+                    repo_id=hf_repo,
+                    record_date=snapshot.record_date,
+                    destination_dir=Path(repair_tmp),
+                    revision=hf_head_sha,
+                    token=hf_token,
+                )
+                mirrored_keys = mirror_to_source_coop(
+                    snapshot=accepted_snapshot,
+                    s3_uri=s3_uri,
+                    hf_repo_id=effective_hf_repo,
+                    endpoint_url=source_coop_endpoint_url,
+                    region_name=source_coop_region,
+                    dry_run=dry_run,
+                    force=force,
+                )
+        else:
+            mirrored_keys = mirror_to_source_coop(
+                snapshot=snapshot,
+                s3_uri=s3_uri,
+                hf_repo_id=effective_hf_repo,
+                endpoint_url=source_coop_endpoint_url,
+                region_name=source_coop_region,
+                dry_run=dry_run,
+                force=force,
+            )
 
     return {
-        "record_date": snapshot.record_date,
-        "row_count": snapshot.row_count,
-        "distinct_camis": snapshot.distinct_camis,
+        "record_date": reported_stats.record_date,
+        "row_count": reported_stats.row_count,
+        "distinct_camis": reported_stats.distinct_camis,
         "parquet_path": str(reported_parquet) if reported_parquet is not None else None,
-        "parquet_bytes": snapshot.parquet_bytes,
-        "parquet_sha256": snapshot.parquet_sha256,
+        "parquet_bytes": reported_stats.parquet_bytes,
+        "parquet_sha256": reported_stats.parquet_sha256,
         "should_publish": decision.should_publish,
         "decision_reason": decision.reason,
         "dry_run": dry_run,
@@ -437,7 +437,7 @@ def _publish_snapshot(
 
 def _cmd_publish(args: argparse.Namespace) -> int:
     snapshot_dir = Path(args.snapshot_dir)
-    snapshot = _load_snapshot_result(snapshot_dir)
+    snapshot = load_snapshot_result(snapshot_dir)
     summary = _publish_snapshot(
         snapshot,
         output_dir=None,

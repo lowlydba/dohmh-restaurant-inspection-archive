@@ -206,8 +206,34 @@ def test_cli_snapshot_preserves_existing_files_when_skipped(
     assert rc2 == 0
     second_out = json.loads(capsys.readouterr().out)
     assert second_out["manifest_updated"] is False
+    assert second_out["parquet_sha256"] == first_out["parquet_sha256"]
+    assert second_out["parquet_bytes"] == first_out["parquet_bytes"]
     assert (snap_dir / "inspections.parquet").read_bytes() == original_parquet_bytes
     assert (snap_dir / "metadata.json").read_text(encoding="utf-8") == original_metadata_text
+
+    # Skipped `run --dry-run` also reports the preserved local file's checksum.
+    rc_run_skip = main(
+        [
+            "run",
+            "--csv",
+            str(csv_b),
+            "--output-dir",
+            str(out_dir),
+            "--min-rows",
+            "1",
+            "--max-rows",
+            "100",
+            "--min-distinct-camis",
+            "1",
+            "--dry-run",
+            "--json",
+        ]
+    )
+    assert rc_run_skip == 0
+    run_skip_out = json.loads(capsys.readouterr().out)
+    assert run_skip_out["should_publish"] is False
+    assert run_skip_out["parquet_sha256"] == first_out["parquet_sha256"]
+    assert run_skip_out["parquet_bytes"] == first_out["parquet_bytes"]
 
     rc3 = main(
         [
@@ -232,7 +258,7 @@ def test_cli_snapshot_preserves_existing_files_when_skipped(
     assert (snap_dir / "inspections.parquet").read_bytes() != original_parquet_bytes
 
 
-def test_cli_run_repairs_s3_mirror_when_hf_already_archived_identical(
+def test_cli_run_repairs_s3_mirror_from_accepted_hf_snapshot(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -243,6 +269,7 @@ def test_cli_run_repairs_s3_mirror_when_hf_already_archived_identical(
 
     csv_path = _write_csv(tmp_path / "source.csv", SAMPLE_ROWS)
     out_dir = tmp_path / "out"
+    download_calls: list[dict[str, object]] = []
     mirror_calls: list[dict[str, object]] = []
 
     def _fake_publish_hf(**kwargs: object) -> PublishResult:
@@ -258,13 +285,42 @@ def test_cli_run_repairs_s3_mirror_when_hf_already_archived_identical(
                 already_archived_identical=True,
             ),
             manifest=manifest,
+            head_sha="hfheadsha999",
         )
 
+    def _fake_download_hf(**kwargs: object) -> cli.SnapshotBuildResult:
+        download_calls.append(dict(kwargs))
+        dest_dir = kwargs["destination_dir"]
+        assert isinstance(dest_dir, Path)
+        snap_dir = dest_dir / "snapshots" / "record_date=2026-12-04"
+        snap_dir.mkdir(parents=True, exist_ok=True)
+        pq_path = snap_dir / "inspections.parquet"
+        meta_path = snap_dir / "metadata.json"
+        pq_path.write_bytes(b"ACCEPTED_HF_BYTES")
+        meta_path.write_text(
+            json.dumps(
+                {
+                    "record_date": "2026-12-04",
+                    "row_count": 2,
+                    "distinct_camis": 2,
+                    "source": {"csv_sha256": "samehash", "csv_bytes": 100},
+                }
+            ),
+            encoding="utf-8",
+        )
+        return cli.load_snapshot_result(snap_dir)
+
     def _fake_mirror(**kwargs: object) -> tuple[str, ...]:
-        mirror_calls.append(dict(kwargs))
-        return ("dohmh/snapshots/record_date=2026-12-04/inspections.parquet", "dohmh/manifest.json")
+        snap = kwargs["snapshot"]
+        assert isinstance(snap, cli.SnapshotBuildResult)
+        mirror_calls.append({"parquet_bytes_content": snap.parquet_path.read_bytes()})
+        return (
+            "dohmh/snapshots/record_date=2026-12-04/inspections.parquet",
+            "dohmh/manifest.json",
+        )
 
     monkeypatch.setattr(cli, "publish_to_huggingface", _fake_publish_hf)
+    monkeypatch.setattr(cli, "download_hf_snapshot", _fake_download_hf)
     monkeypatch.setattr(cli, "mirror_to_source_coop", _fake_mirror)
 
     rc = main(
@@ -290,6 +346,7 @@ def test_cli_run_repairs_s3_mirror_when_hf_already_archived_identical(
     assert rc == 0
     out = json.loads(capsys.readouterr().out)
     assert out["hf_published"] is False
-    assert len(mirror_calls) == 1
-    assert mirror_calls[0]["update_latest"] is True
+    assert len(download_calls) == 1
+    assert download_calls[0]["revision"] == "hfheadsha999"
+    assert mirror_calls == [{"parquet_bytes_content": b"ACCEPTED_HF_BYTES"}]
     assert len(out["source_coop_mirrored_keys"]) == 2

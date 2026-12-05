@@ -1,10 +1,10 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
 name = "dohmh-archive"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Daily Parquet archive pipeline for NYC DOHMH Restaurant Inspection Results (43nn-pn8j)"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -36,6 +36,9 @@ release = [
 
 [project.scripts]
 dohmh-archive = "dohmh_archive.cli:main"
+
+[tool.hatch.version]
+source = "vcs"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/dohmh_archive"]
@@ -76,9 +79,6 @@ unsound-yield = "error"
 commit_parser = "conventional"
 commit_parser_options = { parse_squash_commits = true, ignore_merge_commits = true }
 major_on_zero = false
-version_toml = ["pyproject.toml:project.version"]
-version_variables = ["src/dohmh_archive/__init__.py:__version__"]
-build_command = "uv build"
 
 [tool.semantic_release.branches.main]
 match = "main"
