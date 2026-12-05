@@ -28,6 +28,8 @@ lowlydba/nyc-dohmh-restaurant-inspections/
 
 The pipeline maps the 27 Socrata CSV headers to snake_case Socrata `fieldName` identifiers. The pipeline omits Socrata computed region columns because `:@computed_region_*` does not appear in the CSV export.
 
+The table below lists canonical column names and types only. Allowed values and field meanings are in the data dictionary that NYC attaches to the [NYC Open Data dataset page](https://data.cityofnewyork.us/d/43nn-pn8j). The dictionary dates from 2018, so newer columns may not appear in it.
+
 | Column | Parquet type | Notes |
 | --- | --- | --- |
 | `camis` | `string` | Establishment identifier, non-null |

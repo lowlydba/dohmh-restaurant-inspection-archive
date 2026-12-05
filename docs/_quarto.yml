@@ -1,6 +1,8 @@
 project:
   type: website
   output-dir: _site
+  resources:
+    - assets/fonts/*.woff2
 
 website:
   title: "DOHMH Inspection Archive"
@@ -27,6 +29,7 @@ website:
     right:
       - icon: database
         text: Hugging Face
+        aria-label: Hugging Face dataset
         href: https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections
       - icon: github
         href: https://github.com/lowlydba/dohmh-restaurant-inspection-archive
@@ -61,11 +64,14 @@ format:
     theme:
       light: cosmo
       dark: darkly
+    mainfont: "Segoe UI, system-ui, -apple-system, Roboto, Helvetica Neue, Arial, sans-serif"
+    monofont: "Intel One Mono"
+    fontsize: 1.05rem
     highlight-style: github
     toc: true
     code-copy: true
     css: styles.css
-
+    include-after-body: assets/label-inputs.html
 quartodoc:
   package: dohmh_archive
   dir: reference/api

@@ -11,6 +11,7 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/docs.yml"
+      - ".pa11y/**"
   workflow_dispatch:
 
 permissions: {}
@@ -58,6 +59,33 @@ jobs:
       - name: Render Quarto site
         working-directory: docs
         run: quarto render
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Serve rendered site
+        run: |
+          python3 -m http.server 8080 --directory docs/_site >/dev/null 2>&1 &
+          for _ in $(seq 1 20); do
+            curl --silent --fail --output /dev/null http://localhost:8080/index.html && exit 0
+            sleep 1
+          done
+          echo "Static server did not start" >&2
+          exit 1
+
+      - name: Accessibility check (light mode)
+        uses: lowlysre/pa11y-ci-action@84174759cd514bd3ea3bcaa30dc1798dde81f713 # v1.1.0
+        with:
+          config: .pa11y/light.json
+          comment-id: pa11y-light
+
+      - name: Accessibility check (dark mode)
+        uses: lowlysre/pa11y-ci-action@84174759cd514bd3ea3bcaa30dc1798dde81f713 # v1.1.0
+        with:
+          config: .pa11y/dark.json
+          comment-id: pa11y-dark
 
       - name: Upload Pages artifact
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
