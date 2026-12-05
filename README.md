@@ -1,4 +1,12 @@
+<img src="assets/hero.svg" alt="dohmh-restaurant-inspection-archive: immutable daily Parquet snapshots of NYC Open Data 43nn-pn8j" width="100%">
+
 # dohmh-restaurant-inspection-archive
+
+[![CI](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/ci.yml/badge.svg)](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/ci.yml)
+[![Daily Snapshot](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/daily-snapshot.yml/badge.svg)](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/daily-snapshot.yml)
+[![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-Dataset-ffd21e?logo=huggingface&logoColor=000)](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections)
+[![NYC Open Data 43nn-pn8j](https://img.shields.io/badge/NYC%20Open%20Data-43nn--pn8j-4493f8)](https://data.cityofnewyork.us/d/43nn-pn8j)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Daily Parquet archive pipeline for NYC Department of Health and Mental Hygiene (DOHMH) restaurant inspection results, published on [NYC Open Data](https://data.cityofnewyork.us/d/43nn-pn8j) as dataset `43nn-pn8j`.
 
