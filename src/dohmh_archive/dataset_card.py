@@ -42,7 +42,8 @@ def render_dataset_card(
     Examples:
         >>> from dohmh_archive.dataset_card import render_dataset_card
         >>> from dohmh_archive.manifest import empty_manifest
-        >>> card = render_dataset_card(hf_repo_id="user/dataset", manifest=empty_manifest())        >>> "No snapshots have been published yet." in card
+        >>> card = render_dataset_card(hf_repo_id="user/dataset", manifest=empty_manifest())
+        >>> "No snapshots have been published yet." in card
         True
     """
     latest_date = manifest.get("latest_record_date") or "pending"
