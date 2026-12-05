@@ -18,8 +18,58 @@
 
 /* Reserve space for async-rendered charts so the page does not jump when they load. */
 .chart-slot {
+  position: relative;
   min-height: var(--slot-h, 300px);
   margin-bottom: 1rem;
+}
+
+/* Spinner placeholder, removed once a plot, table or form renders in the slot. */
+.chart-slot::before {
+  content: "Loading\2026";
+  position: absolute;
+  top: calc(var(--slot-h, 300px) / 2 + 0.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.85rem;
+  color: #595959;
+  pointer-events: none;
+}
+
+.chart-slot::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--slot-h, 300px) / 2 - 1.5rem);
+  left: 50%;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-left: -0.75rem;
+  border: 3px solid rgba(128, 128, 128, 0.3);
+  border-top-color: #0057b8;
+  border-radius: 50%;
+  animation: chart-slot-spin 0.9s linear infinite;
+  pointer-events: none;
+}
+
+.chart-slot:has(svg, figure, form, table)::before,
+.chart-slot:has(svg, figure, form, table)::after {
+  display: none;
+}
+
+body.quarto-dark .chart-slot::before {
+  color: #b8b8b8;
+}
+
+body.quarto-dark .chart-slot::after {
+  border-color: rgba(255, 255, 255, 0.25);
+  border-top-color: #6ea8fe;
+}
+
+@keyframes chart-slot-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-slot::after { animation: none; }
 }
 
 /* Hide Quarto's copy-code scaffold when an executable OJS cell has echo: false. */

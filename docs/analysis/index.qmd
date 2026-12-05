@@ -259,6 +259,7 @@ Plot.plot({
 
 Edit the query below and click Run query to execute arbitrary DuckDB SQL against the live `inspections` view in your browser.
 
+::: {.chart-slot style="--slot-h: 690px"}
 ```{ojs}
 viewof sqlText = Inputs.textarea({
   label: "SQL query",
@@ -293,3 +294,4 @@ sqlResult.ok
     </div>`
   : html`<div class="sql-error">${sqlResult.error}</div>`
 ```
+:::

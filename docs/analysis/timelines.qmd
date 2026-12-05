@@ -154,6 +154,7 @@ Plot.plot({
 ```
 :::
 
+::: {.chart-slot style="--slot-h: 390px"}
 ```{ojs}
 uninspectedSample = db.query(`
   SELECT DISTINCT
@@ -175,6 +176,7 @@ viewof searchPermit = Inputs.search(uninspectedSample, {
 
 Inputs.table(searchPermit, { rows: 12 })
 ```
+:::
 
 ## Multi-snapshot SQL scaffold
 
