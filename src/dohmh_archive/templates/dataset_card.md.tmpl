@@ -80,6 +80,8 @@ All 27 source columns map from Socrata CSV headers to snake_case Socrata `fieldN
 
 DOHMH sentinel values stay intact: `inspection_date` equals `1900-01-01` for permitted establishments awaiting their first inspection, and `0, 0` coordinates remain literal zeroes rather than nulls.
 
+Allowed values and field meanings are in the data dictionary that NYC attaches to the [NYC Open Data dataset page](https://data.cityofnewyork.us/d/43nn-pn8j). The dictionary dates from 2018, so newer columns may not appear in it.
+
 ## Attribution and terms
 
 - Source: NYC Department of Health and Mental Hygiene (DOHMH), "${dataset_name}" (dataset `${dataset_id}`), published on [NYC Open Data](https://data.cityofnewyork.us/d/${dataset_id}).
