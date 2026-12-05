@@ -14,14 +14,14 @@ Published snapshots on Hugging Face ([lowlydba/nyc-dohmh-restaurant-inspections]
 
 ```text
 lowlydba/nyc-dohmh-restaurant-inspections/
-├── README.md                           # Dataset Card (exposes latest/ only to HF Dataset Viewer)
+├── README.md                           # Dataset Card rendered from src/dohmh_archive/templates/dataset_card.md.tmpl (exposes latest/ only to HF Dataset Viewer)
 ├── manifest.json                       # Chronological snapshot index used for change detection
 ├── latest/
 │   └── inspections.parquet             # Copy of the newest Zstd Parquet snapshot
 └── snapshots/
     └── record_date=YYYY-MM-DD/
         ├── inspections.parquet         # Immutable Hive-partitioned daily Zstd Parquet snapshot
-        └── metadata.json               # Row counts, distinct camis, SHA-256 hashes, sentinels, view metadata
+        └── metadata.json               # Row counts, distinct camis, SHA-256 hashes, null and sentinel counts, view metadata
 ```
 
 ## Parquet schema
@@ -57,6 +57,7 @@ The `dohmh-archive` CLI accepts global `-v`/`--verbose` and `-q`/`--quiet` flags
 | `snapshot` | Validate and convert a CSV into a staged archive directory | `--csv`, `--output-dir`, `--force`, `--keep-csv` |
 | `publish` | Upload a built snapshot directory to Hugging Face and/or S3 | `--hf-repo-id`, `--source-coop-s3-uri`, `--dry-run`, `--force` |
 | `inspect` | Print summary metadata or Parquet schema for a local snapshot | positional `path` |
+| `backfill` | Convert and publish historical Wayback Machine captures from a manifest | positional manifest path, `--hf-repo-id`, `--dry-run` |
 
 Validation defaults (`--min-rows 200000`, `--max-rows 1000000`, `--min-distinct-camis 20000`) guard against truncated Socrata exports.
 
