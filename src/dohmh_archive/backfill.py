@@ -10,6 +10,7 @@ import logging
 import re
 import shutil
 import tempfile
+import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,7 +28,7 @@ from dohmh_archive.transform import (
 logger = logging.getLogger(__name__)
 
 _ERROR_TAIL = re.compile(
-    rb'\{\s*"error"\s*:\s*true,\s*"message"\s*:\s*"[^"]*",\s*"status"\s*:\s*\d+\s*\}\s*$'
+    rb'\{\s*"error"\s*:\s*true,\s*"message"\s*:\s*"Internal error",\s*"status"\s*:\s*500\s*\}\s*$'
 )
 
 CDX_URL = "https://web.archive.org/cdx/search/cdx"
@@ -207,7 +208,7 @@ def run_backfill(
                     validation=validation,
                     compression_level=compression_level,
                 )
-            except (ValidationError, ValueError, OSError) as exc:
+            except (ValidationError, ValueError, OSError, EOFError, zlib.error) as exc:
                 logger.error("Skipping capture %s: %s", capture.timestamp, exc)
                 yield BackfillItem(
                     capture=capture,
@@ -217,7 +218,8 @@ def run_backfill(
                     commit_url=None,
                     failed=True,
                 )
-                shutil.rmtree(stage, ignore_errors=True)
+                if owns_work_dir:
+                    shutil.rmtree(stage, ignore_errors=True)
                 continue
             result: PublishResult | None = None
             failed = False

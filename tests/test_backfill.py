@@ -129,6 +129,30 @@ def test_run_backfill_reports_unpublishable_conflict_as_failure(
     assert items[0].failed is True
 
 
+def test_other_error_tails_are_not_stripped(tmp_path: Path) -> None:
+    tail = ERROR_TAIL.replace(b"Internal error", b"Forbidden").replace(b"500", b"403")
+    manifest = _make_archive(tmp_path, tail=tail)
+    (capture,) = load_captures(manifest)
+
+    with pytest.raises(ValidationError):
+        build_capture_snapshot(
+            capture, archive_dir=manifest.parent, output_dir=tmp_path / "out", validation=RELAXED
+        )
+
+
+def test_run_backfill_reports_corrupt_gzip_and_keeps_output(tmp_path: Path) -> None:
+    manifest = _make_archive(tmp_path)
+    gz_path = manifest.parent / "cap.csv.gz"
+    gz_path.write_bytes(gz_path.read_bytes()[:-20])
+    kept = tmp_path / "work" / "20200403010203" / "inspections.parquet"
+    kept.parent.mkdir(parents=True)
+    kept.write_bytes(b"previous")
+
+    items = list(run_backfill(manifest, work_dir=tmp_path / "work", validation=RELAXED))
+    assert items[0].failed is True
+    assert kept.read_bytes() == b"previous"
+
+
 def test_legacy_location_alias_maps_to_location(tmp_path: Path) -> None:
     cols = [("Location Point" if c == "Location" else c) for c in REQUIRED_CSV_COLUMNS]
     rows = [{**row, "Location Point": row["Location"]} for row in SAMPLE_ROWS]
