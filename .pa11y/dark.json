@@ -3,8 +3,24 @@
     "http://localhost:8080/index.html",
     "http://localhost:8080/tutorial/index.html",
     "http://localhost:8080/how-to/index.html",
-    "http://localhost:8080/analysis/index.html",
-    "http://localhost:8080/analysis/timelines.html",
+    {
+      "url": "http://localhost:8080/analysis/index.html",
+      "actions": [
+        "click element .quarto-color-scheme-toggle",
+        "wait for element body.quarto-dark to be visible",
+        "wait for element .chart-slot svg to be added",
+        "wait for element .chart-slot table to be added"
+      ]
+    },
+    {
+      "url": "http://localhost:8080/analysis/timelines.html",
+      "actions": [
+        "click element .quarto-color-scheme-toggle",
+        "wait for element body.quarto-dark to be visible",
+        "wait for element .chart-slot svg to be added",
+        "wait for element .chart-slot table to be added"
+      ]
+    },
     "http://localhost:8080/reference/index.html",
     "http://localhost:8080/reference/api/index.html",
     "http://localhost:8080/explanation/index.html"
@@ -30,5 +46,4 @@
     ]
   }
 }
-
 

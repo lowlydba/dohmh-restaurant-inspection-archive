@@ -1,0 +1,15 @@
+<script>
+// Observable Inputs.table checkboxes and Inputs.search fields render without accessible names.
+(function () {
+  function label() {
+    document.querySelectorAll('[id^="ojs-cell"] input[type="search"]:not([aria-label])').forEach(function (box) {
+      box.setAttribute("aria-label", box.placeholder || "Search");
+    });
+    document.querySelectorAll('[id^="oi-"] table input[type="checkbox"]:not([aria-label])').forEach(function (box) {
+      box.setAttribute("aria-label", box.closest("thead") ? "Select all rows" : "Select row");
+    });
+  }
+  new MutationObserver(label).observe(document.documentElement, { childList: true, subtree: true });
+  label();
+})();
+</script>

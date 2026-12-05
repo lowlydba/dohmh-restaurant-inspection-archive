@@ -71,7 +71,7 @@ format:
     toc: true
     code-copy: true
     css: styles.css
-
+    include-after-body: assets/label-inputs.html
 quartodoc:
   package: dohmh_archive
   dir: reference/api

@@ -456,7 +456,13 @@ body.quarto-dark [aria-label="tip"] text {
 }
 
 body.quarto-dark [id^="ojs-cell"] button {
-  background-color: #2f7fd6;
-  border-color: #2f7fd6;
+  background-color: #6cb0ff;
+  border-color: #6cb0ff;
+  color: #0b1a2b;
+}
+
+body.quarto-dark [id^="ojs-cell"] button:hover:not(:disabled) {
+  background-color: #8cc4ff;
+  border-color: #8cc4ff;
   color: #0b1a2b;
 }
