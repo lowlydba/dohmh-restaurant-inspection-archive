@@ -24,25 +24,25 @@ lowlydba/nyc-dohmh-restaurant-inspections/
         └── metadata.json               # Row counts, distinct camis, SHA-256 hashes, sentinels, view metadata
 ```
 
-## Canonical Parquet schema
+## Parquet schema
 
-The pipeline maps the 27 user-facing Socrata CSV headers to canonical snake_case Socrata `fieldName` identifiers and omits Socrata's computed region columns (`:@computed_region_*` do not appear in the CSV export).
+The pipeline maps the 27 Socrata CSV headers to snake_case Socrata `fieldName` identifiers. The pipeline omits Socrata computed region columns because `:@computed_region_*` does not appear in the CSV export.
 
 | Column | Parquet type | Notes |
 | --- | --- | --- |
 | `camis` | `string` | Establishment identifier, non-null |
 | `dba` | `string` | Doing-business-as name |
 | `boro`, `building`, `street` | `string` | Address fields |
-| `zipcode`, `phone` | `string` | Kept as strings to preserve leading zeros |
+| `zipcode`, `phone` | `string` | Stored as strings to keep leading zeros |
 | `cuisine_description` | `string` | Raw DOHMH cuisine label |
-| `inspection_date` | `date32` | `1900-01-01` marks permitted, uninspected venues |
+| `inspection_date` | `date32` | `1900-01-01` marks permitted, uninspected establishments |
 | `action`, `violation_code`, `violation_description` | `string` | Inspection outcome and violation text |
 | `critical_flag`, `grade`, `inspection_type` | `string` | Criticality, letter grade, and inspection category |
 | `score` | `int32` | Violation points |
 | `grade_date` | `date32` | Date a letter grade took effect |
 | `record_date` | `date32` | Date DOHMH generated the extract, non-null |
-| `latitude`, `longitude` | `float64` | `0.0`, `0.0` preserved verbatim when geocoding fails |
-| `community_board`, `council_district`, `census_tract` | `string` | Geographic codes, leading zeros preserved |
+| `latitude`, `longitude` | `float64` | Keeps `0.0`, `0.0` verbatim when geocoding fails |
+| `community_board`, `council_district`, `census_tract` | `string` | Geographic codes with leading zeros intact |
 | `bin`, `bbl`, `nta` | `string` | NYC building and neighborhood identifiers |
 | `location` | `string` | Raw WKT point string from Socrata |
 

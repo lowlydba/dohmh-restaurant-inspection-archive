@@ -6,7 +6,7 @@ toc: false
 <img src="assets/hero.svg" alt="NYC DOHMH Restaurant Inspection Archive: daily versioned Parquet snapshots of NYC restaurant inspections" class="hero-banner">
 
 ::: {.overview-lead}
-NYC Open Data overwrites the city's restaurant inspection table in place every day, dropping closed venues and dismissed violations along the way. This project captures daily Zstd Parquet snapshots on [Hugging Face](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections) and pairs them with live DuckDB-WASM analysis right in your browser.
+NYC Open Data overwrites the city's restaurant inspection table daily, which removes closed establishments and dismissed violations. This project stores daily Parquet snapshots on [Hugging Face](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections) and runs live DuckDB-WASM analysis in your browser.
 :::
 
 ```{=html}
@@ -23,11 +23,11 @@ NYC Open Data overwrites the city's restaurant inspection table in place every d
 <div class="overview-grid">
   <div class="overview-card">
     <div class="overview-card-title">1. Daily archive pipeline</div>
-    <p class="overview-card-desc">Downloads the live Socrata CSV and view metadata, validates row bounds and required columns, writes Zstd Parquet with raw sentinels intact, and publishes immutable partitions by <code>record_date</code>.</p>
+    <p class="overview-card-desc">Downloads the CSV extract and view metadata, validates row bounds and required columns, writes Parquet with raw sentinels intact, and publishes immutable partitions by <code>record_date</code>.</p>
   </div>
   <div class="overview-card">
-    <div class="overview-card-title">2. Browser-side longitudinal analysis</div>
-    <p class="overview-card-desc">Queries the published Parquet files directly over HTTP range requests using DuckDB-WASM for grade distributions, cuisine mix, geocoding diagnostics, and neighborhood timelines.</p>
+    <div class="overview-card-title">2. Browser-side analysis</div>
+    <p class="overview-card-desc">Queries the published Parquet files over HTTP range requests with DuckDB-WASM for grade counts, cuisine mix, geocoding diagnostics, and neighborhood timelines.</p>
   </div>
 </div>
 ```
@@ -42,23 +42,23 @@ NYC Open Data overwrites the city's restaurant inspection table in place every d
   </a>
   <a href="analysis/timelines.html" class="overview-card">
     <div class="overview-card-title">Neighborhood Timelines (WIP)</div>
-    <p class="overview-card-desc">Work in progress for Part 2: live geocoding coverage, uninspected permit records (<code>1900-01-01</code>), and the multi-snapshot SQL scaffold.</p>
+    <p class="overview-card-desc">Work in progress for Part 2: geocoding coverage, uninspected permit records (<code>1900-01-01</code>), and the multi-snapshot SQL scaffold.</p>
   </a>
   <a href="tutorial/index.html" class="overview-card">
     <div class="overview-card-title">Tutorial</div>
-    <p class="overview-card-desc">Install with uv, run one dry-run capture against live NYC Open Data, and query the staged Parquet snapshot locally.</p>
+    <p class="overview-card-desc">Install dependencies with uv, run one dry-run capture against NYC Open Data, and query the local Parquet snapshot.</p>
   </a>
   <a href="how-to/index.html" class="overview-card">
     <div class="overview-card-title">How-to Guides</div>
-    <p class="overview-card-desc">Query the Hugging Face archive with DuckDB, work step by step with local CSVs, and run repository checks.</p>
+    <p class="overview-card-desc">Query the Hugging Face archive with DuckDB, process local CSV files by stage, and run repository checks.</p>
   </a>
   <a href="reference/index.html" class="overview-card">
     <div class="overview-card-title">Reference and Python API</div>
-    <p class="overview-card-desc">Archive layout, 27-column Parquet schema, CLI flags, licensing, and the quartodoc Python package reference.</p>
+    <p class="overview-card-desc">Archive layout, 27-column Parquet schema, CLI flags, licensing, and the quartodoc Python API reference.</p>
   </a>
   <a href="explanation/index.html" class="overview-card">
     <div class="overview-card-title">Explanation</div>
-    <p class="overview-card-desc">Why the live inspection feed needs external archiving, known DOHMH data quirks, and why this site pairs Quarto with DuckDB-WASM.</p>
+    <p class="overview-card-desc">Why the live inspection table requires external archiving, DOHMH data quirks, and the Quarto plus DuckDB-WASM architecture.</p>
   </a>
 </div>
 ```

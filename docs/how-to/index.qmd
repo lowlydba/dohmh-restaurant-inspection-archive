@@ -98,13 +98,13 @@ ORDER BY seen.last_seen DESC
 LIMIT 25;
 ```
 
-## Work step by step with local CSV files
+## Process local CSV files by stage
 
 ::: {.panel-tabset}
 
 #### Fetch
 
-Download the raw CSV and Socrata view metadata without converting:
+Download the raw CSV and view metadata without converting:
 
 ```bash
 uv run dohmh-archive fetch --output-dir data
@@ -112,7 +112,7 @@ uv run dohmh-archive fetch --output-dir data
 
 #### Snapshot
 
-Convert a local CSV into a staged archive directory. Override row-count bounds when testing small fixtures or historical backfills:
+Convert a local CSV into a staged snapshot directory. Override row-count bounds when testing small fixtures or historical backfills:
 
 ```bash
 uv run dohmh-archive snapshot --csv data/source.csv --output-dir out --min-rows 1 --min-distinct-camis 1
@@ -120,7 +120,7 @@ uv run dohmh-archive snapshot --csv data/source.csv --output-dir out --min-rows 
 
 #### Publish
 
-Upload an already-built snapshot directory to Hugging Face and an optional Source Cooperative S3 mirror:
+Upload a built snapshot directory to Hugging Face and an optional Source Cooperative S3 mirror:
 
 ```bash
 uv run dohmh-archive publish out/snapshots/record_date=2026-12-04 --hf-repo-id lowlydba/nyc-dohmh-restaurant-inspections
@@ -130,7 +130,7 @@ uv run dohmh-archive publish out/snapshots/record_date=2026-12-04 --hf-repo-id l
 
 ## Run local development checks
 
-Run the same lint, format, typecheck, workflow security audit, and test checks that run in CI:
+Run the lint, format, typecheck, workflow audit, and test checks that CI runs:
 
 ```bash
 uv run ruff check .

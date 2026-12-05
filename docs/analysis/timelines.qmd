@@ -7,13 +7,13 @@ echo: false
 ::: {.callout-note}
 ## Work in progress
 
-Full neighborhood timeline maps and opening or closing inference are planned for Part 2 once daily snapshots accumulate and historical DOHMH dumps are backfilled. The live charts below measure baseline inputs on the latest snapshot today.
+Part 2 will add full neighborhood timeline maps and opening or closing inference once daily snapshots accumulate and we backfill historical DOHMH dumps. The live charts below measure baseline inputs on the latest snapshot today.
 :::
 
-Part 2 of this project combines historical DOHMH extracts with the daily archive under `snapshots/record_date=YYYY-MM-DD/inspections.parquet` to build two longitudinal views:
+Part 2 combines historical DOHMH extracts with the daily archive under `snapshots/record_date=YYYY-MM-DD/inspections.parquet` to build two longitudinal views:
 
-- Neighborhood timeline maps tracking restaurant density, letter-grade groupings, and a condensed cuisine taxonomy across NTAs, ZIP codes, and council districts.
-- Opening and closing window estimates built from when each `camis` identifier first appears (often with `inspection_date = 1900-01-01` right after permitting) and when that identifier drops out of later snapshots.
+- Neighborhood timeline maps tracking establishment density, letter grades, and a condensed cuisine taxonomy across NTAs, ZIP codes, and council districts.
+- Opening and closing window estimates built from when each `camis` identifier first appears (often with `inspection_date = 1900-01-01` after permitting) and when that identifier leaves later snapshots.
 
 Across daily snapshots, each establishment moves through observable DOHMH states rather than exact legal open or close events:
 
@@ -33,7 +33,7 @@ stateDiagram-v2
   Dropped --> [*]
 ```
 
-While the daily archive accumulates snapshots and historical backfills are staged, the live DuckDB-WASM queries below measure two baseline inputs on `latest/inspections.parquet`: geocoding completeness and the currently permitted, uninspected cohort.
+While daily snapshots accumulate, the live DuckDB-WASM queries below measure two baseline inputs on `latest/inspections.parquet`: geocoding completeness and the uninspected permitted cohort.
 
 ```{ojs}
 PARQUET_URL = "https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections/resolve/main/latest/inspections.parquet"
@@ -135,7 +135,7 @@ uninspectedByBoro = db.query(`
 Plot.plot({
   marginLeft: 95,
   height: 240,
-  x: { label: "Uninspected permitted venues (camis)", grid: true },
+  x: { label: "Uninspected permitted establishments (camis)", grid: true },
   y: { label: null },
   marks: [
     Plot.barX(uninspectedByBoro, {

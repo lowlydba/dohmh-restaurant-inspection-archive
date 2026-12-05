@@ -36,7 +36,7 @@ html`<div class="metric-grid">
     <div class="metric-value">${latestMeta ? latestMeta.row_count.toLocaleString() : "n/a"}</div>
   </div>
   <div class="metric-card">
-    <div class="metric-label">Distinct venues</div>
+    <div class="metric-label">Distinct establishments</div>
     <div class="metric-value">${latestMeta ? latestMeta.distinct_camis.toLocaleString() : "n/a"}</div>
   </div>
   <div class="metric-card">
@@ -124,7 +124,7 @@ filteredSummary = db.queryRow(`
 
 html`<div class="filter-summary">
   Active filter (<strong>${selectedBoro}</strong>, grade <strong>${selectedGrade}</strong>):
-  <strong>${filteredSummary.establishments.toLocaleString()}</strong> distinct venues,
+  <strong>${filteredSummary.establishments.toLocaleString()}</strong> distinct establishments,
   <strong>${filteredSummary.violation_rows.toLocaleString()}</strong> violation rows,
   average score <strong>${filteredSummary.avg_score ?? "n/a"}</strong>.
 </div>`
@@ -210,7 +210,7 @@ Plot.plot({
 
 ## Inspection score distribution
 
-Scores are capped at 60 points here to keep the main grading range readable, excluding uninspected `1900-01-01` sentinel rows. Vertical markers sit at 13 points (grade A ceiling) and 27 points (grade B ceiling).
+This chart caps scores at 60 points to keep the main grading range readable, and excludes uninspected `1900-01-01` sentinel rows. Vertical markers mark 13 points (grade A ceiling) and 27 points (grade B ceiling).
 
 ```{ojs}
 scoreRows = db.query(`

@@ -6,22 +6,22 @@ Background on why NYC's restaurant inspection dataset requires external daily ar
 
 ## Why archive this dataset
 
-NYC Open Data refreshes the restaurant inspection table daily and overwrites it in place. Closed restaurants drop out of the feed over time, and dismissed violations disappear after adjudication, which makes the live endpoint unreliable for longitudinal work. DOHMH states in its own dataset notes that the live table is not suited for historical analysis, and the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje) state that "Older versions of data sets will not be retained."
+NYC Open Data overwrites the restaurant inspection table every day. Closed establishments leave the feed over time, and dismissed violations disappear after adjudication. These overwrites make the live endpoint unreliable for longitudinal work. DOHMH notes that the live table does not fit historical analysis, and the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje) state that "Older versions of data sets will not be retained."
 
-The archive pipeline downloads the daily CSV and Socrata view metadata, validates the schema and row bounds, converts each capture to a Zstd-compressed Parquet file without altering raw semantics, and publishes immutable dated snapshots to a public Hugging Face dataset repository (with optional S3 mirroring to Source Cooperative). Offloading Parquet storage to Hugging Face keeps the Git repository small while making every daily snapshot queryable over HTTP with DuckDB or PyArrow.
+The pipeline downloads the daily CSV and view metadata, validates the schema and row bounds, and writes a Zstd Parquet file with raw semantics intact. It then publishes immutable dated snapshots to a public Hugging Face dataset (with an optional S3 mirror to Source Cooperative). Storing Parquet on Hugging Face keeps the Git repository small and lets DuckDB or PyArrow query each snapshot over HTTP.
 
 ## Known data quirks
 
-- One row per violation: inspections with multiple violations produce multiple rows for the same establishment and inspection date, while inspections with zero violations produce a single row with null violation columns.
-- Uninspected sentinel date: newly permitted establishments with no completed inspection carry `1900-01-01` as their `inspection_date`. The pipeline preserves this value verbatim and counts matching rows in `metadata.json`.
-- Zero coordinates: geocoding failures occasionally emit `0.0` for `latitude` and `longitude` instead of nulls. The pipeline preserves those zeroes verbatim and records their count in `metadata.json`.
-- Leading zeros: identifier and geographic code columns (`camis`, `zipcode`, `phone`, `community_board`, `council_district`, `census_tract`, `bin`, `bbl`, `nta`) stay strings so leading zeros survive round-trips.
+- One row per violation: inspections with multiple violations emit one row per violation for that establishment and date. Inspections with zero violations emit one row with null violation fields.
+- Uninspected sentinel date: newly permitted establishments without a completed inspection carry `1900-01-01` in `inspection_date`. The pipeline keeps this value verbatim and counts matching rows in `metadata.json`.
+- Zero coordinates: geocoding failures occasionally emit `0.0` for `latitude` and `longitude` instead of nulls. The pipeline keeps those zeroes verbatim and records their count in `metadata.json`.
+- Leading zeros: identifier and geographic columns (`camis`, `zipcode`, `phone`, `community_board`, `council_district`, `census_tract`, `bin`, `bbl`, `nta`) stay strings so leading zeros survive round-trips.
 - Literal tokens: only empty CSV fields become null, so literal text like `"N/A"` in a business name stays a string.
-- Grading pause and adjudication: per DOHMH documentation (`About_NYC_Restaurant_Inspection_Data_on_NYC_OpenData_050222.docx`), DOHMH paused letter grading from `2020-03-17` through `2021-07-19`, and inspection scores reflect post-adjudication totals once adjudicated (pre-adjudication totals otherwise).
+- Grading pause and adjudication: per DOHMH documentation (`About_NYC_Restaurant_Inspection_Data_on_NYC_OpenData_050222.docx`), DOHMH paused letter grading from `2020-03-17` through `2021-07-19`. Inspection scores reflect post-adjudication totals once adjudicated, and pre-adjudication totals before adjudication.
 
 ## Why Quarto and DuckDB-WASM
 
-Quarto builds documentation and interactive analysis into one static GitHub Pages site while visitors' browsers run DuckDB-WASM directly against Hugging Face Parquet over CORS HTTP range requests, with no backend query server to host or maintain.
+Quarto builds documentation and analysis into one static site on GitHub Pages. Visitors' browsers run DuckDB-WASM directly against Hugging Face Parquet over HTTP range requests, with no backend query server.
 
 ```{mermaid}
 flowchart LR

@@ -22,21 +22,21 @@ Run the CLI in dry-run mode:
 uv run dohmh-archive run --dry-run --output-dir out --json
 ```
 
-Progress logs stream to stderr while the structured summary prints to stdout. The command downloads the live Socrata CSV and view metadata, validates row bounds and required columns, and writes a Zstd-compressed Parquet snapshot, `metadata.json`, `manifest.json`, `latest/inspections.parquet`, and a rendered Hugging Face Dataset Card under `out/`.
+Progress logs write to stderr, and the structured summary prints to stdout. The command downloads the CSV extract and view metadata, validates row bounds and required columns, and writes `inspections.parquet`, `metadata.json`, `manifest.json`, `latest/inspections.parquet`, and the Dataset Card under `out/`.
 
 ## 3. Inspect the generated snapshot
 
-Replace the date below with the `record_date` printed by the previous command:
+Replace the date below with the `record_date` from the summary output:
 
 ```bash
 uv run dohmh-archive inspect out/snapshots/record_date=2026-12-04
 ```
 
-The inspect subcommand reads `metadata.json` when given a snapshot directory, or prints Arrow schema metadata when given a Parquet file directly.
+The `inspect` subcommand reads `metadata.json` for a snapshot directory, or prints Arrow schema metadata for a Parquet file.
 
 ## 4. Query the local Parquet file
 
-Run a quick aggregation against `out/latest/inspections.parquet` using either the [DuckDB CLI](https://duckdb.org/docs/installation/) or the PyArrow package already installed in Step 1:
+Run a quick aggregation against `out/latest/inspections.parquet` with either the [DuckDB CLI](https://duckdb.org/docs/installation/) or PyArrow from Step 1:
 
 ::: {.panel-tabset}
 
