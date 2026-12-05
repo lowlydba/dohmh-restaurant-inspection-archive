@@ -262,7 +262,9 @@ body.quarto-dark h4 code {
 }
 
 [id^="ojs-cell"] input[type="search"] {
-  width: min(28rem, 100%);
+  width: min(34rem, 100%) !important;
+  max-width: 100%;
+  box-sizing: border-box;
   margin: 0.5rem 1.5rem 0.5rem 0;
 }
 
