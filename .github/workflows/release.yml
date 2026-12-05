@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       noop:
-        description: "Run semantic-release in --noop mode without publishing"
+        description: "Calculate the next release without building or publishing"
         type: boolean
         default: false
 
@@ -21,7 +21,7 @@ jobs:
     name: Semantic Release
     runs-on: ubuntu-latest
     permissions:
-      contents: write # push release tag and create GitHub Release
+      contents: write # create release tag and GitHub Release with dist assets
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -34,35 +34,87 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Install svu
+        uses: $/.github/actions/install-svu
+
+      - name: Compute next version
+        id: version
+        run: |
+          current_tag="$(svu current)"
+          next_tag="$(svu next)"
+          if git rev-parse --verify --quiet "refs/tags/${current_tag}" >/dev/null; then
+            previous_tag="${current_tag}"
+          else
+            previous_tag=""
+          fi
+          if [[ "${next_tag}" != "${current_tag}" ]]; then
+            should_release="true"
+            version="${next_tag#v}"
+          else
+            should_release="false"
+            version=""
+          fi
+          {
+            echo "current_tag=${current_tag}"
+            echo "previous_tag=${previous_tag}"
+            echo "next_tag=${next_tag}"
+            echo "version=${version}"
+            echo "should_release=${should_release}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "current_tag=${current_tag} next_tag=${next_tag} should_release=${should_release}"
+
       - name: Set up uv
+        if: steps.version.outputs.should_release == 'true' && inputs.noop != true
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
           enable-cache: true
 
-      - name: Install release dependencies
-        run: uv sync --locked --no-dev --group release
-
-      - name: Run Python Semantic Release
-        id: release
+      - name: Build distributions and create GitHub Release
+        if: steps.version.outputs.should_release == 'true' && inputs.noop != true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT_TAG: ${{ steps.version.outputs.next_tag }}
+          PREVIOUS_TAG: ${{ steps.version.outputs.previous_tag }}
+          SETUPTOOLS_SCM_PRETEND_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          rm -rf dist
+          uv build --out-dir dist
+          shopt -s nullglob
+          assets=(dist/*.whl dist/*.tar.gz)
+          if [[ ${#assets[@]} -lt 2 ]]; then
+            echo "Expected wheel and sdist in dist/, found: ${assets[*]}" >&2
+            exit 1
+          fi
+          gh_args=(
+            release create "${NEXT_TAG}"
+            --target "${GITHUB_SHA}"
+            --title "${NEXT_TAG}"
+            --generate-notes
+          )
+          if [[ -n "${PREVIOUS_TAG}" ]]; then
+            gh_args+=(--notes-start-tag "${PREVIOUS_TAG}")
+          fi
+          gh "${gh_args[@]}" "${assets[@]}"
+
+      - name: Write step summary
+        if: always() && steps.version.outputs.current_tag != ''
+        env:
+          CURRENT_TAG: ${{ steps.version.outputs.current_tag }}
+          PREVIOUS_TAG: ${{ steps.version.outputs.previous_tag }}
+          NEXT_TAG: ${{ steps.version.outputs.next_tag }}
+          SHOULD_RELEASE: ${{ steps.version.outputs.should_release }}
           NOOP: ${{ inputs.noop }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          args=(version --no-commit --no-changelog --skip-build --tag --push --vcs-release)
-          if [[ "${NOOP}" == "true" ]]; then
-            uv run semantic-release --noop "${args[@]}"
-          else
-            uv run semantic-release "${args[@]}"
-          fi
-
-      - name: Build and upload release distributions
-        if: steps.release.outputs.released == 'true' && inputs.noop != true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-        run: |
-          uv build
-          uv run semantic-release publish --tag "${RELEASE_TAG}"
+          {
+            echo "### Semantic Release"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| \`previous_tag\` | \`${PREVIOUS_TAG:-none}\` |"
+            echo "| \`current_tag\` | \`${CURRENT_TAG}\` |"
+            echo "| \`next_tag\` | \`${NEXT_TAG}\` |"
+            echo "| \`should_release\` | \`${SHOULD_RELEASE}\` |"
+            echo "| \`noop\` | \`${NOOP:-false}\` |"
+            echo "| \`target_sha\` | \`${GITHUB_SHA}\` |"
+          } >> "${GITHUB_STEP_SUMMARY}"

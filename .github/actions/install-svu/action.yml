@@ -1,0 +1,54 @@
+name: Install svu
+description: Download, verify, and add caarlos0/svu to PATH on Linux runners.
+
+inputs:
+  version:
+    description: svu release version without a leading v
+    required: false
+    default: "3.4.4"
+  amd64-sha256:
+    description: Expected SHA-256 digest for the linux_amd64 release archive
+    required: false
+    default: "f113776c1c4c2a2a3c6e27991efaa8071aafc1ec5644fa77ff809ec69aacd5da"
+  arm64-sha256:
+    description: Expected SHA-256 digest for the linux_arm64 release archive
+    required: false
+    default: "06e35970f1f728472a573a01a2a48e1dbde476121d922d717b00d672dc102f69"
+
+runs:
+  using: composite
+  steps:
+    - name: Download and verify svu
+      shell: bash
+      env:
+        SVU_VERSION: ${{ inputs.version }}
+        SVU_AMD64_SHA256: ${{ inputs.amd64-sha256 }}
+        SVU_ARM64_SHA256: ${{ inputs.arm64-sha256 }}
+      run: |
+        set -euo pipefail
+        arch="$(uname -m)"
+        case "${arch}" in
+          x86_64)
+            svu_arch="amd64"
+            svu_sha256="${SVU_AMD64_SHA256}"
+            ;;
+          aarch64|arm64)
+            svu_arch="arm64"
+            svu_sha256="${SVU_ARM64_SHA256}"
+            ;;
+          *)
+            echo "Unsupported architecture: ${arch}" >&2
+            exit 1
+            ;;
+        esac
+        archive="svu_${SVU_VERSION}_linux_${svu_arch}.tar.gz"
+        curl -fsSL -o "${RUNNER_TEMP}/${archive}" \
+          "https://github.com/caarlos0/svu/releases/download/v${SVU_VERSION}/${archive}"
+        echo "${svu_sha256}  ${RUNNER_TEMP}/${archive}" | sha256sum -c -
+        install -d "${RUNNER_TEMP}/svu-bin"
+        tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/svu-bin" svu
+        if [[ -w /usr/local/bin ]]; then
+          install -m 0755 "${RUNNER_TEMP}/svu-bin/svu" /usr/local/bin/svu
+        else
+          sudo install -m 0755 "${RUNNER_TEMP}/svu-bin/svu" /usr/local/bin/svu
+        fi
