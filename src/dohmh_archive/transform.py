@@ -48,7 +48,18 @@ class ValidationError(ValueError):
 
 @dataclass(frozen=True)
 class ValidationConfig:
-    """Row-count and establishment-count bounds enforced during CSV validation."""
+    """Row-count and establishment-count bounds enforced during CSV validation.
+
+    Attributes:
+        min_rows: Minimum allowed number of data rows.
+        max_rows: Maximum allowed number of data rows.
+        min_distinct_camis: Minimum allowed number of distinct ``camis`` values.
+
+    Examples:
+        >>> from dohmh_archive.transform import ValidationConfig
+        >>> ValidationConfig(min_rows=1, min_distinct_camis=1).max_rows
+        1000000
+    """
 
     min_rows: int = DEFAULT_MIN_ROWS
     max_rows: int = DEFAULT_MAX_ROWS
@@ -57,7 +68,20 @@ class ValidationConfig:
 
 @dataclass(frozen=True)
 class SnapshotBuildResult:
-    """Paths, checksums, and summary statistics produced by ``build_snapshot``."""
+    """Paths, checksums, and summary statistics produced by ``build_snapshot``.
+
+    Attributes:
+        record_date: ``YYYY-MM-DD`` record date of the snapshot.
+        parquet_path: Path to the written ``inspections.parquet``.
+        metadata_path: Path to the written ``metadata.json``.
+        parquet_sha256: Hex SHA-256 digest of the Parquet file.
+        parquet_bytes: Size of the Parquet file in bytes.
+        csv_sha256: Hex SHA-256 digest of the source CSV.
+        csv_bytes: Size of the source CSV in bytes.
+        row_count: Number of rows in the snapshot.
+        distinct_camis: Number of distinct ``camis`` identifiers.
+        metadata: Parsed contents of ``metadata.json``.
+    """
 
     record_date: str
     parquet_path: Path
@@ -72,7 +96,20 @@ class SnapshotBuildResult:
 
 
 def load_snapshot_result(snapshot_dir: Path) -> SnapshotBuildResult:
-    """Load an existing staged snapshot directory containing Parquet and metadata.json."""
+    """Load an existing staged snapshot directory containing Parquet and metadata.json.
+
+    Args:
+        snapshot_dir: Directory holding ``inspections.parquet`` and ``metadata.json``.
+
+    Returns:
+        A ``SnapshotBuildResult`` rebuilt from the metadata, with the Parquet
+        checksum and size recomputed from disk.
+
+    Raises:
+        FileNotFoundError: If either file is missing.
+        KeyError: If ``metadata.json`` lacks ``record_date``, ``row_count``, or
+            ``distinct_camis``.
+    """
     parquet_path = snapshot_dir / "inspections.parquet"
     metadata_path = snapshot_dir / "metadata.json"
     if not parquet_path.exists():
@@ -184,8 +221,23 @@ def load_and_validate_csv(
 ) -> tuple[pa.Table, list[str]]:
     """Read a DOHMH CSV, cast columns to the canonical Arrow schema, and enforce bounds.
 
-    ``allow_legacy_schema`` accepts older 18- and 26-column exports (missing columns become
-    nulls) and the historical ``Location Point`` header names, for Wayback Machine backfills.
+    Args:
+        csv_path: Path to a Socrata CSV export with the required header columns.
+        validation: Row and establishment bounds. Defaults to ``ValidationConfig()``.
+        allow_legacy_schema: Accept the older 18- and 26-column exports, with missing
+            columns read as nulls, and the historical ``Location Point`` header names.
+            Wayback Machine backfills set this.
+
+    Returns:
+        A ``(table, unexpected_columns)`` tuple: the table uses the canonical
+        Parquet schema, and the list names extra CSV columns that were ignored.
+
+    Raises:
+        ValidationError: If the CSV is empty, has duplicate or missing columns,
+            cannot be parsed, has values that fail type casts, has null ``camis``
+            or ``record_date`` values, or violates the row or distinct ``camis`` bounds.
+            With ``allow_legacy_schema``, also raised if the missing columns are not one
+            of the known legacy layouts.
     """
     cfg = validation or ValidationConfig()
     logger.info("Reading and validating CSV %s", csv_path)
@@ -282,7 +334,35 @@ def build_snapshot(
     compression_level: int = 3,
     allow_legacy_schema: bool = False,
 ) -> SnapshotBuildResult:
-    """Validate a DOHMH CSV and write its Zstd Parquet file and metadata.json snapshot."""
+    """Validate a DOHMH CSV and write its Zstd Parquet file and metadata.json snapshot.
+
+    Output lands in ``output_dir/snapshots/record_date=<date>/``. When the CSV
+    holds several record dates, the latest one names the snapshot. The default
+    bounds expect the full dataset, so pass an explicit ``ValidationConfig`` for
+    a small CSV.
+
+    Args:
+        csv_path: Path to the Socrata CSV export.
+        output_dir: Archive root that receives the ``snapshots/`` tree.
+        csv_sha256: Precomputed CSV digest. Both ``csv_sha256`` and ``csv_bytes``
+            must be given to skip hashing; otherwise both are recomputed from
+            ``csv_path``.
+        csv_bytes: Precomputed CSV size in bytes.
+        fetched_at: UTC fetch timestamp to record. Defaults to now.
+        source_metadata: Socrata view metadata to embed in ``metadata.json``.
+        csv_url: Source CSV URL to record.
+        metadata_url: Source metadata URL to record.
+        validation: Row and establishment bounds. Defaults to ``ValidationConfig()``.
+        compression_level: Zstd compression level for the Parquet file.
+        allow_legacy_schema: Accept older 18- and 26-column exports. See
+            ``load_and_validate_csv``.
+
+    Returns:
+        A ``SnapshotBuildResult`` describing the written files.
+
+    Raises:
+        ValidationError: If the CSV fails validation. See ``load_and_validate_csv``.
+    """
     started = time.monotonic()
     if csv_sha256 is None or csv_bytes is None:
         csv_sha256, csv_bytes = sha256_file(csv_path)

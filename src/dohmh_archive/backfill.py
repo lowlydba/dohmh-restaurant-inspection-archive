@@ -49,11 +49,31 @@ class WaybackCapture:
 
     @property
     def captured_at(self) -> str:
+        """The capture time as a UTC ISO 8601 string.
+
+        Returns:
+            The Wayback timestamp formatted like ``2020-04-03T01:02:03Z``.
+
+        Examples:
+            >>> cap = WaybackCapture("20200403010203", "u", "w", "d", "s", 1, "f.gz")
+            >>> cap.captured_at
+            '2020-04-03T01:02:03Z'
+        """
         parsed = dt.datetime.strptime(self.timestamp, "%Y%m%d%H%M%S")
         return parsed.replace(tzinfo=dt.UTC).isoformat().replace("+00:00", "Z")
 
     @property
     def cdx_url(self) -> str:
+        """The CDX API query that lists this capture.
+
+        Returns:
+            A Wayback CDX URL restricted to the capture's original URL and timestamp.
+
+        Examples:
+            >>> cap = WaybackCapture("20200403010203", "https://a/b", "w", "d", "s", 1, "f.gz")
+            >>> cap.cdx_url.endswith("&from=20200403010203&to=20200403010203&output=json")
+            True
+        """
         return (
             f"{CDX_URL}?url={quote(self.original_url, safe='')}"
             f"&from={self.timestamp}&to={self.timestamp}&output=json"
@@ -73,7 +93,19 @@ class BackfillItem:
 
 
 def load_captures(manifest_path: Path) -> list[WaybackCapture]:
-    """Return the ``ok`` captures from wayback_manifest.json, oldest first."""
+    """Return the ``ok`` captures from wayback_manifest.json, oldest first.
+
+    Args:
+        manifest_path: Path to ``wayback_manifest.json``.
+
+    Returns:
+        The captures whose ``status`` is ``ok``, sorted by Wayback timestamp.
+
+    Raises:
+        FileNotFoundError: If ``manifest_path`` does not exist.
+        KeyError: If an ``ok`` entry lacks a required field.
+        json.JSONDecodeError: If the manifest is not valid JSON.
+    """
     raw: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8"))
     captures = [
         WaybackCapture(
@@ -138,7 +170,28 @@ def build_capture_snapshot(
     validation: ValidationConfig | None = None,
     compression_level: int = 3,
 ) -> SnapshotBuildResult:
-    """Verify, decompress, and convert one Wayback capture into a staged snapshot."""
+    """Verify, decompress, and convert one Wayback capture into a staged snapshot.
+
+    A trailing Socrata ``500`` error body, and the row it interrupted, are stripped
+    after the checksum check. Other malformed rows still fail.
+
+    Args:
+        capture: Capture to convert.
+        archive_dir: Directory holding the capture's ``.csv.gz`` file.
+        output_dir: Archive root that receives the ``snapshots/`` tree.
+        validation: Row and establishment bounds. Defaults to ``ValidationConfig()``.
+        compression_level: Zstd compression level for the Parquet file.
+
+    Returns:
+        A ``SnapshotBuildResult`` whose metadata records the Wayback URL, timestamp,
+        and digest as the source.
+
+    Raises:
+        FileNotFoundError: If the capture file is missing.
+        ValueError: If the decompressed CSV does not match the manifest checksum or size.
+        ValidationError: If the CSV fails validation.
+        EOFError: If the gzip file is truncated.
+    """
     gz_path = archive_dir / capture.file
     if not gz_path.exists():
         raise FileNotFoundError(f"Missing Wayback capture file: {gz_path}")
@@ -187,7 +240,24 @@ def run_backfill(
     """Convert and publish each Wayback capture, yielding one result per capture.
 
     Without ``hf_repo_id`` snapshots are only built under ``work_dir``. Publishing never
-    advances ``latest/inspections.parquet``.
+    advances ``latest/inspections.parquet``. A capture that fails to build or publish
+    yields an item with ``failed=True`` and the run continues.
+
+    Args:
+        manifest_path: Path to ``wayback_manifest.json``.
+        archive_dir: Directory holding the capture files. Defaults to the manifest's directory.
+        work_dir: Directory for staged snapshots. Defaults to a temporary directory
+            that is removed afterwards; a given directory is kept.
+        hf_repo_id: Dataset repo ID to publish to, such as ``user/dataset``.
+        hf_token: Hub token. When unset, ``huggingface_hub`` resolves credentials.
+        dry_run: Evaluate each publish decision without committing.
+        force: Replace an archived record date that has a different hash.
+        only: Restrict to captures whose ``YYYYMMDD`` date or full timestamp is listed.
+        validation: Row and establishment bounds. Defaults to ``ValidationConfig()``.
+        compression_level: Zstd compression level for the Parquet files.
+
+    Yields:
+        A ``BackfillItem`` per capture, in timestamp order.
     """
     source_dir = archive_dir or manifest_path.parent
     captures = load_captures(manifest_path)

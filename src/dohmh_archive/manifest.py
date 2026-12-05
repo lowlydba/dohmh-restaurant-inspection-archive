@@ -16,7 +16,15 @@ MANIFEST_SCHEMA_VERSION = 1
 
 @dataclass(frozen=True)
 class PublishDecision:
-    """Outcome of checking a candidate snapshot against the current manifest."""
+    """Outcome of checking a candidate snapshot against the current manifest.
+
+    Attributes:
+        should_publish: Whether the snapshot should be published.
+        reason: Human-readable explanation of the decision.
+        update_latest: Whether ``latest/`` should advance to this snapshot.
+        already_archived_identical: True when the same record date and CSV hash
+            are already archived.
+    """
 
     should_publish: bool
     reason: str
@@ -25,7 +33,18 @@ class PublishDecision:
 
 
 def empty_manifest() -> dict[str, Any]:
-    """Return an empty manifest dictionary for the configured dataset."""
+    """Return an empty manifest dictionary for the configured dataset.
+
+    Returns:
+        A manifest with no snapshots and ``None`` for ``latest_record_date``
+        and ``updated_at``.
+
+    Examples:
+        >>> from dohmh_archive.manifest import empty_manifest
+        >>> manifest = empty_manifest()
+        >>> manifest["dataset_id"], manifest["snapshots"]
+        ('43nn-pn8j', [])
+    """
     return {
         "schema_version": MANIFEST_SCHEMA_VERSION,
         "dataset_id": DATASET_ID,
@@ -36,14 +55,54 @@ def empty_manifest() -> dict[str, Any]:
 
 
 def load_manifest(path: Path) -> dict[str, Any]:
-    """Load a manifest JSON file from disk, or return an empty manifest if absent."""
+    """Load a manifest JSON file from disk, or return an empty manifest if absent.
+
+    Args:
+        path: Location of ``manifest.json``.
+
+    Returns:
+        The parsed manifest, or ``empty_manifest()`` when ``path`` does not exist.
+
+    Raises:
+        json.JSONDecodeError: If the file exists but is not valid JSON.
+
+    Examples:
+        >>> import tempfile
+        >>> from pathlib import Path
+        >>> from dohmh_archive.manifest import load_manifest
+        >>> with tempfile.TemporaryDirectory() as tmp:
+        ...     load_manifest(Path(tmp) / "manifest.json")["snapshots"]
+        []
+    """
     if not path.exists():
         return empty_manifest()
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def save_manifest(manifest: dict[str, Any], path: Path) -> None:
-    """Write a manifest dictionary to disk as formatted JSON."""
+    """Write a manifest dictionary to disk as formatted JSON.
+
+    The write goes through a ``.part`` file and a rename, so readers never see a
+    partially written manifest.
+
+    Args:
+        manifest: Manifest dictionary to serialize.
+        path: Destination file. Parent directories are created.
+
+    Raises:
+        TypeError: If the manifest contains values that are not JSON serializable.
+        OSError: If the file cannot be written.
+
+    Examples:
+        >>> import tempfile
+        >>> from pathlib import Path
+        >>> from dohmh_archive.manifest import empty_manifest, load_manifest, save_manifest
+        >>> with tempfile.TemporaryDirectory() as tmp:
+        ...     path = Path(tmp) / "manifest.json"
+        ...     save_manifest(empty_manifest(), path)
+        ...     load_manifest(path) == empty_manifest()
+        True
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_suffix(path.suffix + ".part")
     try:
@@ -62,7 +121,29 @@ def evaluate_publish_decision(
     csv_sha256: str,
     force: bool = False,
 ) -> PublishDecision:
-    """Decide whether a snapshot should be published and whether ``latest/`` should advance."""
+    """Decide whether a snapshot should be published and whether ``latest/`` should advance.
+
+    Args:
+        manifest: Current manifest, such as from ``load_manifest``.
+        record_date: ``YYYY-MM-DD`` record date of the candidate snapshot.
+        csv_sha256: SHA-256 digest of the candidate's source CSV.
+        force: Publish even when the record date is already archived or the CSV
+            is unchanged.
+
+    Returns:
+        A ``PublishDecision``. Publishing is declined when the record date is
+        already archived, or when the CSV hash matches the latest snapshot.
+
+    Examples:
+        >>> from dohmh_archive.manifest import empty_manifest, evaluate_publish_decision
+        >>> decision = evaluate_publish_decision(
+        ...     empty_manifest(), record_date="2026-01-05", csv_sha256="abc"
+        ... )
+        >>> decision.should_publish, decision.update_latest
+        (True, True)
+        >>> decision.reason
+        'new snapshot for record_date 2026-01-05'
+    """
     snapshots: list[dict[str, Any]] = manifest.get("snapshots", [])
     latest_entry = snapshots[-1] if snapshots else None
     latest_record_date = manifest.get("latest_record_date") or (
@@ -121,7 +202,17 @@ def update_manifest(
     *,
     published_at: str | None = None,
 ) -> dict[str, Any]:
-    """Return a copy of the manifest with the snapshot entry inserted or replaced in date order."""
+    """Return a copy of the manifest with the snapshot entry inserted or replaced in date order.
+
+    Args:
+        manifest: Current manifest. It is not modified.
+        snapshot: Built snapshot to record.
+        published_at: UTC timestamp to record. Defaults to the current time.
+
+    Returns:
+        A new manifest whose snapshots are sorted by record date, with
+        ``latest_record_date`` and ``updated_at`` refreshed.
+    """
     now_iso = published_at or dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat().replace(
         "+00:00", "Z"
     )
