@@ -105,8 +105,9 @@ class PublishResult:
     Attributes:
         published: Whether a commit was made.
         decision: The publish decision that was applied.
-        manifest: Manifest the decision was based on. On a dry run that would
-            publish, it is the updated manifest that would be committed.
+        manifest: Manifest after this call. It is the updated manifest after a
+            successful publish and on a dry run that would publish, and the
+            original remote manifest when the publish is skipped.
         commit_url: URL of the Hub commit, if one was created.
         head_sha: Hub repo HEAD SHA read before publishing, or the new commit
             SHA after a successful publish.
@@ -543,7 +544,10 @@ def mirror_to_source_coop(
     Returns:
         The S3 keys uploaded (or that would be uploaded on a dry run). The tuple
         is empty when the mirror manifest already holds the record date, or its
-        latest snapshot has the same CSV hash.
+        latest snapshot has the same CSV hash. Those checks are skipped when
+        ``force`` is true, and also on a dry run without ``s3_client``, which
+        never reads the remote manifest. A dry-run key list in that case is not
+        aware of remote state.
 
     Raises:
         ValueError: If ``s3_uri`` is not a valid ``s3://`` URI.
