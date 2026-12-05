@@ -4,7 +4,7 @@ Daily Parquet archive pipeline for NYC Department of Health and Mental Hygiene (
 
 ## Why archive this dataset
 
-NYC Open Data refreshes `43nn-pn8j` daily and overwrites the table in place. Closed restaurants drop out of the feed over time, and dismissed violations disappear after adjudication, which makes the live endpoint unreliable for longitudinal work. DOHMH states in its own dataset notes that the live table is not suited for historical analysis, and the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje) note that "Older versions of data sets will not be retained."
+NYC Open Data refreshes 43nn-pn8j daily and overwrites the table in place. Closed restaurants drop out of the feed over time, and dismissed violations disappear after adjudication, which makes the live endpoint unreliable for longitudinal work. DOHMH states in its own dataset notes that the live table is not suited for historical analysis, and the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje) state that "Older versions of data sets will not be retained."
 
 This project downloads the daily CSV and Socrata view metadata, validates the schema and row bounds, converts each capture to a Zstd-compressed Parquet file without altering raw semantics, and publishes immutable dated snapshots to a public Hugging Face dataset repository (with optional S3 mirroring to Source Cooperative). Offloading storage to Hugging Face keeps the Git repository small while making every daily snapshot queryable over HTTP with DuckDB or PyArrow.
 
@@ -23,11 +23,11 @@ Published snapshots follow one layout on both Hugging Face and any Source Cooper
 - `snapshots/record_date=YYYY-MM-DD/inspections.parquet`: immutable Hive-partitioned daily snapshots compressed with Zstd.
 - `snapshots/record_date=YYYY-MM-DD/metadata.json`: row counts, distinct establishment count, SHA-256 checksums, null counts, sentinel counts, and Socrata view metadata for that capture.
 - `manifest.json`: chronological index of all archived snapshots, used for change detection so unchanged runs skip uploading.
-- `README.md`: generated Dataset Card rendered from `src/dohmh_archive/templates/dataset_card.md.tmpl`.
+- README.md: generated Dataset Card rendered from `src/dohmh_archive/templates/dataset_card.md.tmpl`.
 
 ## Querying with DuckDB
 
-Replace `<hf-repo-id>` with the published Hugging Face dataset repository (for example `lowlydba/nyc-dohmh-restaurant-inspections`).
+Replace `<hf-repo-id>` with the published Hugging Face dataset repository (for example lowlydba/nyc-dohmh-restaurant-inspections).
 
 Query the latest snapshot directly over HTTP:
 
@@ -81,30 +81,30 @@ The pipeline maps the 27 user-facing Socrata CSV headers to their canonical snak
 
 | Column | Parquet type | Notes |
 | --- | --- | --- |
-| `camis` | `string` | Establishment identifier, non-null |
-| `dba` | `string` | Doing-business-as name |
-| `boro`, `building`, `street` | `string` | Address fields |
-| `zipcode`, `phone` | `string` | Kept as strings to preserve leading zeros |
-| `cuisine_description` | `string` | Raw DOHMH cuisine label |
-| `inspection_date` | `date32` | `1900-01-01` marks permitted, uninspected venues |
-| `action`, `violation_code`, `violation_description` | `string` | Inspection outcome and violation text |
-| `critical_flag`, `grade`, `inspection_type` | `string` | Criticality, letter grade, and inspection category |
-| `score` | `int32` | Violation points |
-| `grade_date` | `date32` | Date a letter grade took effect |
-| `record_date` | `date32` | Date DOHMH generated the extract, non-null |
-| `latitude`, `longitude` | `float64` | `0.0, 0.0` preserved verbatim when geocoding fails |
-| `community_board`, `council_district`, `census_tract` | `string` | Geographic codes, leading zeros preserved |
-| `bin`, `bbl`, `nta` | `string` | NYC building and neighborhood identifiers |
-| `location` | `string` | Raw WKT point string from Socrata |
+| camis | string | Establishment identifier, non-null |
+| dba | string | Doing-business-as name |
+| boro, building, street | string | Address fields |
+| zipcode, phone | string | Kept as strings to preserve leading zeros |
+| cuisine_description | string | Raw DOHMH cuisine label |
+| inspection_date | date32 | 1900-01-01 marks permitted, uninspected venues |
+| action, violation_code, violation_description | string | Inspection outcome and violation text |
+| critical_flag, grade, inspection_type | string | Criticality, letter grade, and inspection category |
+| score | int32 | Violation points |
+| grade_date | date32 | Date a letter grade took effect |
+| record_date | date32 | Date DOHMH generated the extract, non-null |
+| latitude, longitude | float64 | 0.0, 0.0 preserved verbatim when geocoding fails |
+| community_board, council_district, census_tract | string | Geographic codes, leading zeros preserved |
+| bin, bbl, nta | string | NYC building and neighborhood identifiers |
+| location | string | Raw WKT point string from Socrata |
 
 Keep these DOHMH behaviors in mind when querying the archive:
 
 - One row per violation: inspections with multiple violations produce multiple rows for the same establishment and inspection date, while inspections with zero violations produce a single row with null violation columns.
-- Uninspected sentinel date: newly permitted establishments with no completed inspection carry `1900-01-01` as their inspection date. The pipeline preserves this value verbatim.
-- Zero coordinates: geocoding failures occasionally emit `0.0` for latitude and longitude instead of nulls. The pipeline preserves those zeroes verbatim and records their count in metadata.json.
+- Uninspected sentinel date: newly permitted establishments with no completed inspection carry 1900-01-01 as their inspection date. The pipeline preserves this value verbatim.
+- Zero coordinates: geocoding failures occasionally emit 0.0 for latitude and longitude instead of nulls. The pipeline preserves those zeroes verbatim and records their count in metadata.json.
 - Leading zeros: identifier and geographic code columns in the schema table stay strings so leading zeros survive round-trips.
-- Literal tokens: only empty CSV fields become null, so literal text like `"N/A"` in a business name stays a string.
-- Grading pause and adjudication: per DOHMH documentation (`About_NYC_Restaurant_Inspection_Data_on_NYC_OpenData_050222.docx`), DOHMH paused letter grading from 2020-03-17 through 2021-07-19, and inspection scores reflect post-adjudication totals once adjudicated (pre-adjudication totals otherwise).
+- Literal tokens: only empty CSV fields become null, so literal text like "N/A" in a business name stays a string.
+- Grading pause and adjudication: per DOHMH documentation (About_NYC_Restaurant_Inspection_Data_on_NYC_OpenData_050222.docx), DOHMH paused letter grading from 2020-03-17 through 2021-07-19, and inspection scores reflect post-adjudication totals once adjudicated (pre-adjudication totals otherwise).
 
 ## CLI usage
 
@@ -138,15 +138,15 @@ Validation defaults (`--min-rows 200000`, `--max-rows 1000000`, `--min-distinct-
 
 Three GitHub Actions workflows live under `.github/workflows/`:
 
-- `ci.yml`: runs Ruff lint and format checks, `ty check`, and `pytest` across Python 3.11, 3.12, and 3.13 with StepSecurity Harden-Runner enabled, then aggregates job results into one check with [lowlydba/are-we-good](https://github.com/lowlydba/are-we-good).
+- `ci.yml`: runs Ruff lint and format checks, ty, and pytest across Python 3.11, 3.12, and 3.13 with StepSecurity Harden-Runner enabled, then aggregates job results into one check with [lowlydba/are-we-good](https://github.com/lowlydba/are-we-good).
 - `daily-snapshot.yml`: runs daily at 13:30 UTC (and on manual `workflow_dispatch` with `dry_run` and `force` inputs) by calling `uv run dohmh-archive run --output-dir out --json`.
-- `release.yml`: runs Python Semantic Release on pushes to main using Conventional Commits to bump `pyproject.toml`, `src/dohmh_archive/__init__.py`, `uv.lock`, and `CHANGELOG.md`, then publishes a GitHub Release.
+- `release.yml`: runs Python Semantic Release on pushes to main using Conventional Commits to bump the package version, lockfile, and changelog, then publishes a GitHub Release.
 
 Configure these repository variables and secrets before enabling scheduled publishing:
 
 | Setting | Type | Required | Purpose |
 | --- | --- | --- | --- |
-| `HF_REPO_ID` | Variable | Yes | Target Hugging Face dataset repo (for example `lowlydba/nyc-dohmh-restaurant-inspections`). |
+| `HF_REPO_ID` | Variable | Yes | Target Hugging Face dataset repo (for example lowlydba/nyc-dohmh-restaurant-inspections). |
 | `HF_TOKEN` | Secret | Yes | Hugging Face write token for dataset commits. |
 | `SOURCE_COOP_ENABLED` | Variable | No | Set to `true` to mirror published snapshots to Source Cooperative. |
 | `SOURCE_COOP_S3_URI` | Variable | When mirroring | Destination `s3://bucket/prefix` URI for Source Cooperative. |
@@ -173,4 +173,4 @@ uv run pytest
 - Legal basis: NYC Admin Code § 23-502(d), as amended by Local Law 251 of 2017, makes public datasets available "without any restrictions on their use" and permits OTI/DoITT to require third-party redistributors to identify source, version, and modifications. The dataset is not dedicated under CC0, so the Hugging Face Dataset Card sets `license: other` pointing to the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje).
 - Version and modifications: each archived snapshot records its record_date and UTC retrieval timestamp in metadata.json and manifest.json. Snapshots convert Socrata CSV to Zstd Parquet, normalize headers to Socrata snake_case fieldName identifiers, keep identifier and geographic code columns as strings, parse dates to date32, and preserve raw sentinel values.
 - Disclaimer: this repository and its published archives are not endorsed by the City of New York. Data is provided for informational purposes under the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje) and [NYC.gov Terms of Use](https://www.nyc.gov/main/terms-of-use), with no warranty as to completeness, accuracy, or fitness for any purpose.
-- Code license: pipeline code in this repository is licensed under the MIT License (see `LICENSE`).
+- Code license: pipeline code in this repository is licensed under the MIT License (see [LICENSE](LICENSE)).
