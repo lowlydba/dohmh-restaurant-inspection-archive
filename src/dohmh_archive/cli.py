@@ -327,21 +327,26 @@ def _publish_snapshot(
     dry_run: bool,
     force: bool,
 ) -> dict[str, Any]:
-    if not hf_repo_id and not dry_run:
+    hf_repo = hf_repo_id if hf_repo_id is not None and hf_repo_id != "" else None
+    s3_uri = (
+        source_coop_s3_uri if source_coop_s3_uri is not None and source_coop_s3_uri != "" else None
+    )
+
+    if hf_repo is None and not dry_run:
         raise ValueError(
             "A Hugging Face dataset repo ID is required (--hf-repo-id or HF_REPO_ID) "
             "unless --dry-run is set."
         )
 
-    effective_hf_repo = hf_repo_id or "lowlydba/dohmh-restaurant-inspection-archive"
+    effective_hf_repo = hf_repo or "lowlydba/dohmh-restaurant-inspection-archive"
     hf_published = False
     commit_url: str | None = None
     mirrored_keys: tuple[str, ...] = ()
 
-    if hf_repo_id:
+    if hf_repo is not None:
         hf_result = publish_to_huggingface(
             snapshot=snapshot,
-            repo_id=hf_repo_id,
+            repo_id=hf_repo,
             token=hf_token,
             force=force,
             dry_run=dry_run,
@@ -376,11 +381,11 @@ def _publish_snapshot(
             update_latest=decision.update_latest,
         )
 
-    if source_coop_s3_uri and decision.should_publish:
+    if s3_uri is not None and decision.should_publish:
         mirrored_keys = mirror_to_source_coop(
             snapshot=snapshot,
             manifest=manifest,
-            s3_uri=source_coop_s3_uri,
+            s3_uri=s3_uri,
             hf_repo_id=effective_hf_repo,
             update_latest=decision.update_latest,
             endpoint_url=source_coop_endpoint_url,
@@ -398,10 +403,10 @@ def _publish_snapshot(
         "should_publish": decision.should_publish,
         "decision_reason": decision.reason,
         "dry_run": dry_run,
-        "hf_repo_id": hf_repo_id,
+        "hf_repo_id": hf_repo,
         "hf_published": hf_published,
         "hf_commit_url": commit_url,
-        "source_coop_s3_uri": source_coop_s3_uri,
+        "source_coop_s3_uri": s3_uri,
         "source_coop_mirrored_keys": list(mirrored_keys),
     }
 

@@ -52,7 +52,7 @@ def evaluate_publish_decision(
     snapshots: list[dict[str, Any]] = manifest.get("snapshots", [])
     latest_entry = snapshots[-1] if snapshots else None
     latest_record_date = manifest.get("latest_record_date") or (
-        latest_entry["record_date"] if latest_entry else None
+        latest_entry["record_date"] if latest_entry is not None else None
     )
 
     update_latest = latest_record_date is None or record_date >= latest_record_date

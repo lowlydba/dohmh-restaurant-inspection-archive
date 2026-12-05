@@ -342,9 +342,9 @@ def mirror_to_source_coop(
                     "install with 'uv sync --extra mirror'"
                 ) from exc
             client_kwargs: dict[str, Any] = {}
-            if endpoint_url:
+            if endpoint_url is not None and endpoint_url != "":
                 client_kwargs["endpoint_url"] = endpoint_url
-            if region_name:
+            if region_name is not None and region_name != "":
                 client_kwargs["region_name"] = region_name
             client = boto3.client("s3", **client_kwargs)
 

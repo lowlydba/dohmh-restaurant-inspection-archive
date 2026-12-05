@@ -129,7 +129,7 @@ def download_csv(
                         total_bytes += len(chunk)
                         if total_bytes >= next_progress:
                             mib = total_bytes / (1024 * 1024)
-                            if content_length:
+                            if content_length is not None and content_length > 0:
                                 total_mib = content_length / (1024 * 1024)
                                 pct = (total_bytes / content_length) * 100
                                 logger.info(
