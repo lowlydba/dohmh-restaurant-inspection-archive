@@ -1,4 +1,4 @@
-<img src="assets/hero.svg" alt="dohmh-restaurant-inspection-archive: immutable daily Parquet snapshots of NYC Open Data 43nn-pn8j" width="960">
+<img src="assets/hero.svg" alt="dohmh-restaurant-inspection-archive: immutable daily Parquet snapshots of NYC Open Data 43nn-pn8j" width="1080">
 
 # dohmh-restaurant-inspection-archive
 
