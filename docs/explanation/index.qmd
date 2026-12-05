@@ -21,4 +21,14 @@ The archive pipeline downloads the daily CSV and Socrata view metadata, validate
 
 ## Why Quarto and DuckDB-WASM
 
-Colocating documentation and interactive analysis in one Quarto website avoids maintaining a separate web application or backend query service. GitHub Pages serves static HTML and JavaScript, while DuckDB-WASM runs inside the visitor's browser and reads Zstd Parquet directly from Hugging Face over CORS-enabled HTTP range requests. That keeps analysis pages reproducible, zero-cost to host, and always pointed at the live archive.
+Quarto builds documentation and interactive analysis into one static GitHub Pages site while visitors' browsers run DuckDB-WASM directly against Hugging Face Parquet over CORS HTTP range requests, with no backend query server to host or maintain.
+
+```{mermaid}
+flowchart LR
+  NYC["NYC Open Data<br/>Live CSV + view metadata"] -->|Daily snapshot workflow| PIPE["dohmh-archive<br/>Validate + Zstd Parquet"]
+  PIPE -->|Dated partitions + latest/| HF["Hugging Face Dataset<br/>Parquet + manifest.json"]
+  PIPE -.->|Optional S3 mirror| SC["Source Cooperative"]
+  REPO["GitHub Repository<br/>docs/ + src/"] -->|Docs workflow<br/>quartodoc + quarto render| GHP["GitHub Pages<br/>Static HTML + OJS"]
+  GHP -->|Static site| BROWSER["Visitor Browser<br/>DuckDB-WASM + Plot"]
+  HF -->|CORS HTTP range reads| BROWSER
+```

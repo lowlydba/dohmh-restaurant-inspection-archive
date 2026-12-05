@@ -15,6 +15,24 @@ Part 2 of this project combines historical DOHMH extracts with the daily archive
 - Neighborhood timeline maps tracking restaurant density, letter-grade groupings, and a condensed cuisine taxonomy across NTAs, ZIP codes, and council districts.
 - Opening and closing window estimates built from when each `camis` identifier first appears (often with `inspection_date = 1900-01-01` right after permitting) and when that identifier drops out of later snapshots.
 
+Across daily snapshots, each establishment moves through observable DOHMH states rather than exact legal open or close events:
+
+```{mermaid}
+stateDiagram-v2
+  [*] --> Permitted: first_seen with inspection_date = 1900-01-01
+  [*] --> Inspected: first_seen already inspected
+  Permitted --> Inspected: first real inspection_date
+  Inspected --> Graded: letter grade posted (A / B / C)
+  Inspected --> Pending: grade Z / P / N
+  Pending --> Graded: adjudication or re-inspection
+  Graded --> Graded: follow-up cycle or score update
+  Permitted --> Dropped: absent after last_seen
+  Inspected --> Dropped: absent after last_seen
+  Pending --> Dropped: absent after last_seen
+  Graded --> Dropped: absent after last_seen
+  Dropped --> [*]
+```
+
 While the daily archive accumulates snapshots and historical backfills are staged, the live DuckDB-WASM queries below measure two baseline inputs on `latest/inspections.parquet`: geocoding completeness and the currently permitted, uninspected cohort.
 
 ```{ojs}
