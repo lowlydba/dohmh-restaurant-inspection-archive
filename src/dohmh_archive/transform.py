@@ -9,15 +9,12 @@ import logging
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypeAlias
+from typing import Any
 
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
-
-if TYPE_CHECKING:
-    ArrowColumn: TypeAlias = pa.Array[Any] | pa.ChunkedArray[Any]
 
 from dohmh_archive.fetch import sha256_file
 from dohmh_archive.schema import (
@@ -33,6 +30,8 @@ from dohmh_archive.schema import (
     REQUIRED_CSV_COLUMNS,
     UNINSPECTED_SENTINEL_DATE,
 )
+
+type ArrowColumn = pa.Array[Any] | pa.ChunkedArray[Any]
 
 logger = logging.getLogger(__name__)
 

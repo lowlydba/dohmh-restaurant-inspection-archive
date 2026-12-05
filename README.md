@@ -15,14 +15,12 @@ Daily Parquet archive pipeline for NYC Department of Health and Mental Hygiene (
 - [Tutorial](#tutorial)
 - [How-to Guides](#how-to-guides)
   - [Query the archive with DuckDB](#query-the-archive-with-duckdb)
-  - [Publish a snapshot to Hugging Face](#publish-a-snapshot-to-hugging-face)
   - [Work step by step with local CSV files](#work-step-by-step-with-local-csv-files)
   - [Run local development checks](#run-local-development-checks)
 - [Reference](#reference)
   - [Archive layout](#archive-layout)
   - [Schema](#schema)
   - [CLI commands](#cli-commands)
-  - [Workflows and GitHub Actions settings](#workflows-and-github-actions-settings)
   - [Attribution and licensing](#attribution-and-licensing)
 - [Explanation](#explanation)
   - [Why archive this dataset](#why-archive-this-dataset)
@@ -105,18 +103,6 @@ ORDER BY seen.last_seen DESC
 LIMIT 25;
 ```
 
-### Publish a snapshot to Hugging Face
-
-Set a write-scoped Hugging Face token and target dataset repository, then run the same CLI command CI runs:
-
-```bash
-export HF_TOKEN="hf_..."
-export HF_REPO_ID="lowlydba/nyc-dohmh-restaurant-inspections"
-uv run dohmh-archive run --json
-```
-
-Re-running the command on the same day skips uploading because the remote manifest already contains that date with an identical CSV hash. Pass `--force` to overwrite an existing dated snapshot.
-
 ### Work step by step with local CSV files
 
 Download the raw CSV and Socrata view metadata without converting:
@@ -196,24 +182,6 @@ The `dohmh-archive` CLI accepts global `-v`/`--verbose` and `-q`/`--quiet` flags
 | inspect | Print summary metadata or Parquet schema for a local snapshot | (positional path) |
 
 Validation defaults (`--min-rows 200000`, `--max-rows 1000000`, `--min-distinct-camis 20000`) guard against truncated Socrata exports.
-
-### Workflows and GitHub Actions settings
-
-Three workflows live under `.github/workflows/`:
-
-- `ci.yml`: runs Ruff lint and format checks, zizmor (pedantic persona), ty, and pytest across Python 3.11, 3.12, and 3.13 with StepSecurity Harden-Runner enabled, then aggregates job results into one check with [lowlydba/are-we-good](https://github.com/lowlydba/are-we-good).
-- `daily-snapshot.yml`: runs daily at 13:30 UTC (and on manual `workflow_dispatch` with `dry_run` and `force` inputs) by calling `uv run dohmh-archive run --output-dir out --json`. Authentication uses Hugging Face Trusted Publishers OIDC (`HF_OIDC_RESOURCE`) with no stored `HF_TOKEN` secret. Source Cooperative OIDC steps stay commented out in the workflow until publisher access is configured.
-- `release.yml`: runs Python Semantic Release on pushes to main using Conventional Commits to tag HEAD and publish a GitHub Release with built wheel and sdist artifacts (no release commits pushed to main).
-
-Configure these repository variables before enabling scheduled publishing (and add a GitHub Actions Trusted Publisher on the target Hugging Face dataset repo scoped to `refs/heads/main` and `.github/workflows/daily-snapshot.yml`):
-
-| Setting | Type | Required | Purpose |
-| --- | --- | --- | --- |
-| `HF_REPO_ID` | Variable | Yes | Target Hugging Face dataset repo (for example lowlydba/nyc-dohmh-restaurant-inspections). |
-| `SOURCE_COOP_S3_URI` | Variable | Optional | Destination `s3://bucket/prefix` URI when mirroring to Source Cooperative. |
-| `SOURCE_COOP_ROLE_ARN` | Variable | Optional | IAM role ARN assumed via GitHub Actions OIDC once Source Cooperative mirroring is uncommented. |
-| `SOURCE_COOP_REGION` | Variable | Optional | AWS region for Source Cooperative uploads (defaults to `us-west-2` for OIDC). |
-| `SOURCE_COOP_ENDPOINT_URL` | Variable | Optional | Custom S3-compatible endpoint URL when not using standard AWS S3 endpoints. |
 
 ### Attribution and licensing
 

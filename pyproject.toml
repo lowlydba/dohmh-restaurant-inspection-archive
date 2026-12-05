@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Daily Parquet archive pipeline for NYC DOHMH Restaurant Inspection Results (43nn-pn8j)"
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "huggingface_hub>=1.19.0",
     "pyarrow>=17.0.0",
@@ -45,7 +45,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
