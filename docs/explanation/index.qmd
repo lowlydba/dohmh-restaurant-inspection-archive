@@ -2,11 +2,11 @@
 title: "Explanation"
 ---
 
-Background on why NYC Open Data dataset `43nn-pn8j` requires external daily archiving, how DOHMH semantics behave in the raw data, and why this site pairs Quarto with DuckDB-WASM.
+Background on why NYC's restaurant inspection dataset requires external daily archiving, how DOHMH semantics behave in the raw data, and why this site pairs Quarto with DuckDB-WASM.
 
 ## Why archive this dataset
 
-NYC Open Data refreshes `43nn-pn8j` daily and overwrites the table in place. Closed restaurants drop out of the feed over time, and dismissed violations disappear after adjudication, which makes the live endpoint unreliable for longitudinal work. DOHMH states in its own dataset notes that the live table is not suited for historical analysis, and the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje) state that "Older versions of data sets will not be retained."
+NYC Open Data refreshes the restaurant inspection table daily and overwrites it in place. Closed restaurants drop out of the feed over time, and dismissed violations disappear after adjudication, which makes the live endpoint unreliable for longitudinal work. DOHMH states in its own dataset notes that the live table is not suited for historical analysis, and the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje) state that "Older versions of data sets will not be retained."
 
 The archive pipeline downloads the daily CSV and Socrata view metadata, validates the schema and row bounds, converts each capture to a Zstd-compressed Parquet file without altering raw semantics, and publishes immutable dated snapshots to a public Hugging Face dataset repository (with optional S3 mirroring to Source Cooperative). Offloading Parquet storage to Hugging Face keeps the Git repository small while making every daily snapshot queryable over HTTP with DuckDB or PyArrow.
 

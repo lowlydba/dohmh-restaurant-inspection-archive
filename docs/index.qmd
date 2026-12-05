@@ -1,20 +1,64 @@
 ---
-title: "DOHMH Restaurant Inspection Archive"
-subtitle: "Daily Zstd Parquet snapshots and in-browser longitudinal analysis of NYC Open Data 43nn-pn8j"
+pagetitle: "DOHMH Restaurant Inspection Archive"
+toc: false
 ---
 
-NYC Department of Health and Mental Hygiene (DOHMH) publishes restaurant inspection results on [NYC Open Data](https://data.cityofnewyork.us/d/43nn-pn8j) as dataset `43nn-pn8j`, overwriting the table in place every day. This project archives daily Zstd-compressed Parquet snapshots to [Hugging Face](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections) and pairs that archive with interactive browser-side DuckDB analysis.
+<img src="assets/hero.svg" alt="NYC DOHMH Restaurant Inspection Archive: daily versioned Parquet snapshots of NYC restaurant inspections" class="hero-banner">
 
-The work splits into two parts:
+::: {.overview-lead}
+NYC Open Data overwrites the city's restaurant inspection table in place every day, dropping closed venues and dismissed violations along the way. This project captures daily Zstd Parquet snapshots on [Hugging Face](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections) and pairs them with live DuckDB-WASM analysis right in your browser.
+:::
 
-- Archive pipeline: fetch the daily Socrata CSV extract and view metadata, enforce schema and row-count checks, convert to Zstd Parquet without altering raw sentinel values, and publish immutable snapshots partitioned by `record_date`.
-- Longitudinal analysis: query the published Parquet archive directly in the browser with DuckDB-WASM to inspect grades, cuisine mix, geocoding quality, and neighborhood timelines across snapshots.
+```{=html}
+<div class="cta-row">
+  <a href="analysis/index.html" class="btn btn-civic">Open Archive Explorer</a>
+  <a href="tutorial/index.html" class="btn btn-outline-secondary">Run a Local Snapshot</a>
+  <a href="https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections" class="btn btn-outline-secondary">View Hugging Face Dataset</a>
+</div>
+```
 
-## Where to start
+## How it works
 
-- [Tutorial](tutorial/index.qmd): run one local dry-run capture against live NYC Open Data and inspect the generated Parquet snapshot.
-- [How-to Guides](how-to/index.qmd): query the published archive with DuckDB, work with local CSV files, and run repository checks.
-- [Archive Explorer](analysis/index.qmd): run live DuckDB-WASM queries and interactive charts in your browser directly against the published Hugging Face Parquet file.
-- [Neighborhood Timelines](analysis/timelines.qmd): explore uninspected permit records, geocoding coverage, and the multi-snapshot roadmap for neighborhood timeline maps and opening or closing inference.
-- [Reference](reference/index.qmd): check the archive layout, canonical 27-column schema, CLI subcommands, licensing, and auto-generated [Python API](reference/api/index.qmd).
-- [Explanation](explanation/index.qmd): read why this dataset needs daily archiving, what data quirks exist in `43nn-pn8j`, and why this site uses Quarto with DuckDB-WASM.
+```{=html}
+<div class="overview-grid">
+  <div class="overview-card">
+    <div class="overview-card-title">1. Daily archive pipeline</div>
+    <p class="overview-card-desc">Downloads the live Socrata CSV and view metadata, validates row bounds and required columns, writes Zstd Parquet with raw sentinels intact, and publishes immutable partitions by <code>record_date</code>.</p>
+  </div>
+  <div class="overview-card">
+    <div class="overview-card-title">2. Browser-side longitudinal analysis</div>
+    <p class="overview-card-desc">Queries the published Parquet files directly over HTTP range requests using DuckDB-WASM for grade distributions, cuisine mix, geocoding diagnostics, and neighborhood timelines.</p>
+  </div>
+</div>
+```
+
+## Explore the site
+
+```{=html}
+<div class="overview-grid">
+  <a href="analysis/index.html" class="overview-card">
+    <div class="overview-card-title">Archive Explorer</div>
+    <p class="overview-card-desc">Filter the live snapshot by borough and grade, inspect score distributions, and run custom DuckDB SQL in the browser.</p>
+  </a>
+  <a href="analysis/timelines.html" class="overview-card">
+    <div class="overview-card-title">Neighborhood Timelines</div>
+    <p class="overview-card-desc">Check geocoding coverage, browse uninspected permit records (<code>1900-01-01</code>), and view the multi-snapshot SQL scaffold.</p>
+  </a>
+  <a href="tutorial/index.html" class="overview-card">
+    <div class="overview-card-title">Tutorial</div>
+    <p class="overview-card-desc">Install with uv, run one dry-run capture against live NYC Open Data, and query the staged Parquet snapshot locally.</p>
+  </a>
+  <a href="how-to/index.html" class="overview-card">
+    <div class="overview-card-title">How-to Guides</div>
+    <p class="overview-card-desc">Query the Hugging Face archive with DuckDB, work step by step with local CSVs, and run repository checks.</p>
+  </a>
+  <a href="reference/index.html" class="overview-card">
+    <div class="overview-card-title">Reference and Python API</div>
+    <p class="overview-card-desc">Archive layout, 27-column Parquet schema, CLI flags, licensing, and the quartodoc Python package reference.</p>
+  </a>
+  <a href="explanation/index.html" class="overview-card">
+    <div class="overview-card-title">Explanation</div>
+    <p class="overview-card-desc">Why the live inspection feed needs external archiving, known DOHMH data quirks, and why this site pairs Quarto with DuckDB-WASM.</p>
+  </a>
+</div>
+```

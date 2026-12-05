@@ -12,11 +12,17 @@ Browse the auto-generated package reference in [Python API](api/index.qmd), buil
 
 Published snapshots share one layout across Hugging Face ([lowlydba/nyc-dohmh-restaurant-inspections](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections)) and any Source Cooperative S3 mirror:
 
-- `latest/inspections.parquet`: copy of the newest snapshot. The Hugging Face Dataset Card YAML exposes only this file under the default config so the Dataset Viewer does not concatenate every daily snapshot into a duplicated table.
-- `snapshots/record_date=YYYY-MM-DD/inspections.parquet`: immutable Hive-partitioned daily snapshots compressed with Zstd.
-- `snapshots/record_date=YYYY-MM-DD/metadata.json`: row counts, distinct establishment count, SHA-256 checksums, null counts, sentinel counts, and Socrata view metadata for that capture.
-- `manifest.json`: chronological index of all archived snapshots, used for change detection so unchanged runs skip uploading.
-- `README.md`: generated Dataset Card rendered from `src/dohmh_archive/templates/dataset_card.md.tmpl`.
+```text
+lowlydba/nyc-dohmh-restaurant-inspections/
+├── README.md                           # Dataset Card (exposes latest/ only to HF Dataset Viewer)
+├── manifest.json                       # Chronological snapshot index used for change detection
+├── latest/
+│   └── inspections.parquet             # Copy of the newest Zstd Parquet snapshot
+└── snapshots/
+    └── record_date=YYYY-MM-DD/
+        ├── inspections.parquet         # Immutable Hive-partitioned daily Zstd Parquet snapshot
+        └── metadata.json               # Row counts, distinct camis, SHA-256 hashes, sentinels, view metadata
+```
 
 ## Canonical Parquet schema
 

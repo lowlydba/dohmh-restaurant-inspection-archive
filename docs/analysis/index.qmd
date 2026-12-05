@@ -97,26 +97,42 @@ viewof topN = Inputs.range([5, 25], {
 :::
 
 ```{ojs}
-filterSpec = {
+ALLOWED_BOROS = new Set(["Manhattan", "Brooklyn", "Queens", "Bronx", "Staten Island"])
+ALLOWED_GRADES = new Set(["A", "B", "C", "Z", "P", "N"])
+
+filterWhere = {
   const clauses = ["boro IS NOT NULL", "boro != '0'"];
-  const params = [];
-  if (selectedBoro !== "All") {
-    clauses.push("boro = ?");
-    params.push(selectedBoro);
+  if (ALLOWED_BOROS.has(selectedBoro)) {
+    clauses.push(`boro = '${selectedBoro}'`);
   }
   if (selectedGrade === "Ungraded") {
     clauses.push("grade IS NULL");
-  } else if (selectedGrade !== "All") {
-    clauses.push("grade = ?");
-    params.push(selectedGrade);
+  } else if (ALLOWED_GRADES.has(selectedGrade)) {
+    clauses.push(`grade = '${selectedGrade}'`);
   }
-  return { where: clauses.join(" AND "), params };
+  return clauses.join(" AND ");
 }
+
+filteredSummary = db.queryRow(`
+  SELECT
+    COUNT(*) AS violation_rows,
+    COUNT(DISTINCT camis) AS establishments,
+    ROUND(AVG(score) FILTER (WHERE inspection_date != DATE '1900-01-01'), 1) AS avg_score
+  FROM inspections
+  WHERE ${filterWhere}
+`)
+
+html`<div class="filter-summary">
+  Active filter (<strong>${selectedBoro}</strong>, grade <strong>${selectedGrade}</strong>):
+  <strong>${filteredSummary.establishments.toLocaleString()}</strong> distinct venues,
+  <strong>${filteredSummary.violation_rows.toLocaleString()}</strong> violation rows,
+  average score <strong>${filteredSummary.avg_score ?? "n/a"}</strong>.
+</div>`
 ```
 
 ## Establishments by borough and letter grade
 
-Each establishment (`camis`) can appear across multiple inspections and grades in a snapshot; counts below measure distinct establishments carrying each grade bucket per borough.
+Each establishment (`camis`) can appear across multiple inspections and grades in a snapshot; counts below reflect the active filter above.
 
 ```{ojs}
 boroGradeRows = db.query(`
@@ -129,14 +145,14 @@ boroGradeRows = db.query(`
     END AS grade_bucket,
     COUNT(DISTINCT camis) AS establishments
   FROM inspections
-  WHERE boro IS NOT NULL AND boro != '0'
+  WHERE ${filterWhere}
   GROUP BY 1, 2
   ORDER BY 1, 3 DESC
 `)
 
 Plot.plot({
   marginLeft: 95,
-  height: 300,
+  height: Math.max(140, new Set(boroGradeRows.map((d) => d.boro)).size * 52 + 60),
   x: { label: "Distinct establishments (camis)", grid: true },
   y: { label: null },
   color: {
@@ -162,20 +178,17 @@ Plot.plot({
 Updates live with the borough, grade, and top-N controls above.
 
 ```{ojs}
-topCuisineRows = db.query(
-  `
+topCuisineRows = db.query(`
   SELECT
     COALESCE(cuisine_description, 'Unspecified') AS cuisine,
     COUNT(DISTINCT camis) AS establishments,
     ROUND(AVG(score), 1) AS avg_score
   FROM inspections
-  WHERE ${filterSpec.where}
+  WHERE ${filterWhere}
   GROUP BY 1
   ORDER BY establishments DESC
   LIMIT ${Math.trunc(Number(topN))}
-  `,
-  filterSpec.params
-)
+`)
 
 Plot.plot({
   marginLeft: 210,
@@ -200,21 +213,18 @@ Plot.plot({
 Scores are capped at 60 points here to keep the main grading range readable, excluding uninspected `1900-01-01` sentinel rows. Vertical markers sit at 13 points (grade A ceiling) and 27 points (grade B ceiling).
 
 ```{ojs}
-scoreRows = db.query(
-  `
+scoreRows = db.query(`
   SELECT
     score,
     COUNT(*) AS rows
   FROM inspections
-  WHERE ${filterSpec.where}
+  WHERE ${filterWhere}
     AND inspection_date != DATE '1900-01-01'
     AND score IS NOT NULL
     AND score BETWEEN 0 AND 60
   GROUP BY 1
   ORDER BY 1
-  `,
-  filterSpec.params
-)
+`)
 
 Plot.plot({
   height: 280,

@@ -4,7 +4,7 @@ project:
 
 website:
   title: "DOHMH Inspection Archive"
-  description: "Daily Parquet snapshots and longitudinal analysis of NYC DOHMH restaurant inspection results (43nn-pn8j)."
+  description: "Daily snapshots and analysis of NYC restaurant inspections."
   site-url: "https://lowlydba.github.io/dohmh-restaurant-inspection-archive/"
   repo-url: "https://github.com/lowlydba/dohmh-restaurant-inspection-archive"
   repo-subdir: docs
@@ -59,6 +59,7 @@ format:
     theme:
       light: cosmo
       dark: darkly
+    highlight-style: github
     toc: true
     code-copy: true
     css: styles.css
@@ -69,6 +70,9 @@ quartodoc:
   title: Python API
   style: pkgdown
   parser: google
+  renderer:
+    style: markdown
+    show_signature_annotations: true
   sections:
     - title: Fetch
       desc: Download NYC Open Data CSV extracts and Socrata view metadata.
