@@ -49,8 +49,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          args=(version --no-commit --no-changelog --tag --push --vcs-release)
           if [[ "${NOOP}" == "true" ]]; then
-            uv run semantic-release --noop version
+            uv run semantic-release --noop "${args[@]}"
           else
-            uv run semantic-release version
+            uv run semantic-release "${args[@]}"
           fi

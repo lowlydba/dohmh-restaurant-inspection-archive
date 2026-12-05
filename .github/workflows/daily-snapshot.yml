@@ -26,7 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
+      # Uncomment id-token: write once Source Cooperative AWS OIDC mirroring is active.
+      # id-token: write
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -45,28 +46,27 @@ jobs:
           enable-cache: true
 
       - name: Install dependencies
-        run: uv sync --locked --no-dev --extra mirror
+        # Add --extra mirror once Source Cooperative mirroring is enabled.
+        run: uv sync --locked --no-dev
 
-      - name: Configure AWS credentials for Source Cooperative (OIDC)
-        if: >-
-          vars.SOURCE_COOP_ENABLED == 'true' &&
-          vars.SOURCE_COOP_ROLE_ARN != '' &&
-          inputs.dry_run != true
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
-        with:
-          role-to-assume: ${{ vars.SOURCE_COOP_ROLE_ARN }}
-          aws-region: ${{ vars.SOURCE_COOP_REGION || 'us-west-2' }}
+      # Uncomment once Source Cooperative publisher access and OIDC role are configured.
+      # - name: Configure AWS credentials for Source Cooperative (OIDC)
+      #   if: >-
+      #     vars.SOURCE_COOP_ENABLED == 'true' &&
+      #     vars.SOURCE_COOP_ROLE_ARN != '' &&
+      #     inputs.dry_run != true
+      #   uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+      #   with:
+      #     role-to-assume: ${{ vars.SOURCE_COOP_ROLE_ARN }}
+      #     aws-region: ${{ vars.SOURCE_COOP_REGION || 'us-west-2' }}
 
       - name: Run archive CLI
         env:
           HF_REPO_ID: ${{ vars.HF_REPO_ID }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          SOURCE_COOP_ENABLED: ${{ vars.SOURCE_COOP_ENABLED }}
-          SOURCE_COOP_S3_URI: ${{ vars.SOURCE_COOP_S3_URI }}
-          SOURCE_COOP_ENDPOINT_URL: ${{ vars.SOURCE_COOP_ENDPOINT_URL }}
-          SOURCE_COOP_REGION: ${{ vars.SOURCE_COOP_REGION }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.SOURCE_COOP_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.SOURCE_COOP_SECRET_ACCESS_KEY }}
+          # SOURCE_COOP_S3_URI: ${{ vars.SOURCE_COOP_S3_URI }}
+          # SOURCE_COOP_ENDPOINT_URL: ${{ vars.SOURCE_COOP_ENDPOINT_URL }}
+          # SOURCE_COOP_REGION: ${{ vars.SOURCE_COOP_REGION }}
           DRY_RUN: ${{ inputs.dry_run }}
           FORCE: ${{ inputs.force }}
         run: |
@@ -76,9 +76,6 @@ jobs:
           fi
           if [[ "${FORCE}" == "true" ]]; then
             args+=(--force)
-          fi
-          if [[ "${SOURCE_COOP_ENABLED}" != "true" ]]; then
-            unset SOURCE_COOP_S3_URI
           fi
           uv run dohmh-archive "${args[@]}" | tee summary.json
 
