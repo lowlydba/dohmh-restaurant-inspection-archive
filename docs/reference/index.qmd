@@ -57,8 +57,15 @@ The `dohmh-archive` CLI accepts global `-v`/`--verbose` and `-q`/`--quiet` flags
 | `snapshot` | Validate and convert a CSV into a staged archive directory | `--csv`, `--output-dir`, `--force`, `--keep-csv` |
 | `publish` | Upload a built snapshot directory to Hugging Face and/or S3 | `--hf-repo-id`, `--source-coop-s3-uri`, `--dry-run`, `--force` |
 | `inspect` | Print summary metadata or Parquet schema for a local snapshot | positional `path` |
+| `backfill` | Convert and publish historical Wayback Machine captures from a manifest | positional manifest path, `--hf-repo-id`, `--dry-run` |
 
 Validation defaults (`--min-rows 200000`, `--max-rows 1000000`, `--min-distinct-camis 20000`) guard against truncated Socrata exports.
+
+## Data provenance
+
+- Primary source: NYC Open Data. Snapshots from 2026-12-04 onward are pulled directly from it by the daily pipeline.
+- Historical backfill: earlier snapshots come from third-party Internet Archive Wayback Machine captures of dataset `43nn-pn8j`, not from NYC directly. Captures may be incomplete and older ones use 18- or 26-column schemas mapped onto the canonical schema.
+- Cross-validation: in a snapshot's `metadata.json`, `source.csv_url` points at `data.cityofnewyork.us` for direct pulls and at `web.archive.org` for Wayback captures. `source.csv_sha256` and `source.csv_bytes` describe the raw CSV that was converted (`manifest.json` repeats them as `csv_sha256` and `csv_bytes`), so you can hash your own copy and compare; `parquet.sha256` covers the published Parquet file. The [Wayback Machine captures](wayback-captures.qmd) page lists every backfilled capture with its record date, direct Wayback link, and SHA-256.
 
 ## Attribution and licensing
 

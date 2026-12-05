@@ -38,6 +38,9 @@ from dohmh_archive.transform import (
 
 logger = logging.getLogger("dohmh_archive")
 
+# Wayback captures include a 198,654-row export, below the live-pull minimum.
+BACKFILL_MIN_ROWS = 150_000
+
 
 _NOISY_THIRD_PARTY_LOGGERS = (
     "httpx",
@@ -522,6 +525,40 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_backfill(args: argparse.Namespace) -> int:
+    from dohmh_archive.backfill import run_backfill
+
+    only = set(args.only) if args.only else None
+    items = []
+    for item in run_backfill(
+        Path(args.manifest),
+        archive_dir=Path(args.archive_dir) if args.archive_dir else None,
+        work_dir=Path(args.output_dir) if args.output_dir else None,
+        hf_repo_id=args.hf_repo_id or None,
+        hf_token=args.hf_token,
+        dry_run=args.dry_run,
+        force=args.force,
+        only=only,
+        validation=_validation_from_args(args),
+        compression_level=args.compression_level,
+    ):
+        logger.info(
+            "Backfill %s (capture %s): %s", item.record_date, item.capture.timestamp, item.reason
+        )
+        items.append(
+            {
+                "record_date": item.record_date,
+                "wayback_timestamp": item.capture.timestamp,
+                "published": item.published,
+                "reason": item.reason,
+                "commit_url": item.commit_url,
+                "failed": item.failed,
+            }
+        )
+    _emit_output({"dry_run": args.dry_run, "captures": items}, as_json=args.json)
+    return 1 if any(entry["failed"] for entry in items) else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construct the top-level ``dohmh-archive`` argument parser and subcommands.
 
@@ -640,6 +677,52 @@ def build_parser() -> argparse.ArgumentParser:
     inspect_parser.add_argument("path", help="Snapshot directory or Parquet file path.")
     inspect_parser.add_argument("--json", action="store_true", help="Output summary as JSON.")
     inspect_parser.set_defaults(handler=_cmd_inspect)
+
+    backfill_parser = subparsers.add_parser(
+        "backfill",
+        help="One-time backfill of archived Wayback Machine captures (never updates latest/).",
+    )
+    backfill_parser.add_argument(
+        "manifest", help="Path to wayback_manifest.json describing the archived captures."
+    )
+    backfill_parser.add_argument(
+        "--archive-dir",
+        default=None,
+        help="Directory holding the capture .csv.gz files (default: the manifest's directory).",
+    )
+    backfill_parser.add_argument(
+        "--output-dir",
+        default=None,
+        help="Keep staged snapshots here (default: temporary directory, deleted after each run).",
+    )
+    backfill_parser.add_argument(
+        "--only",
+        action="append",
+        help="Limit to a capture timestamp or YYYYMMDD prefix (repeatable).",
+    )
+    backfill_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite record_dates that already exist in the remote manifest.",
+    )
+    backfill_parser.add_argument("--json", action="store_true", help="Output summary as JSON.")
+    _add_validation_args(backfill_parser)
+    backfill_parser.add_argument(
+        "--hf-repo-id",
+        default=None,
+        help="Hugging Face dataset repo to publish to. HF_REPO_ID is ignored; build-only if unset.",
+    )
+    backfill_parser.add_argument(
+        "--hf-token",
+        default=None,
+        help="Explicit Hugging Face write token (default: HF_OIDC_RESOURCE or HF_TOKEN).",
+    )
+    backfill_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Build and evaluate every capture without uploading to Hugging Face.",
+    )
+    backfill_parser.set_defaults(handler=_cmd_backfill, min_rows=BACKFILL_MIN_ROWS)
 
     return parser
 

@@ -246,6 +246,7 @@ def publish_to_huggingface(
     force: bool = False,
     dry_run: bool = False,
     ensure_repo: bool = True,
+    allow_update_latest: bool = True,
     api: HfApiProtocol | None = None,
 ) -> PublishResult:
     """Commit a snapshot, updated manifest.json, and Dataset Card to Hugging Face Hub.
@@ -263,6 +264,9 @@ def publish_to_huggingface(
         force: Publish even if the snapshot is already archived.
         dry_run: Evaluate the decision without creating a repo or committing.
         ensure_repo: Create the dataset repo if it does not exist.
+        allow_update_latest: When False, refuse a snapshot that would become the
+            latest one instead of moving ``latest/`` and the manifest past it. Backfills
+            of older captures pass False.
         api: Hugging Face API client. Defaults to ``HfApi(token=token)``.
 
     Returns:
@@ -270,6 +274,8 @@ def publish_to_huggingface(
         declines the snapshot or on a dry run.
 
     Raises:
+        ValueError: If ``allow_update_latest`` is False and the snapshot is not
+            older than the archived latest.
         HfHubHTTPError: If a Hub request fails.
     """
     # Leave token=None when unset so huggingface_hub resolves HF_OIDC_RESOURCE before HF_TOKEN.
@@ -296,6 +302,13 @@ def publish_to_huggingface(
             decision=decision,
             manifest=current_manifest,
             head_sha=parent_commit,
+        )
+
+    if not allow_update_latest and decision.update_latest:
+        raise ValueError(
+            f"record_date {snapshot.record_date} is not older than the archived latest "
+            f"({current_manifest.get('latest_record_date')}); refusing to change latest/ metadata "
+            "without updating latest/inspections.parquet"
         )
 
     updated_manifest = update_manifest(current_manifest, snapshot)

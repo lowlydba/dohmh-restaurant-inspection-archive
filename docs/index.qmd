@@ -6,7 +6,7 @@ toc: false
 <img src="assets/hero.svg" alt="NYC DOHMH Restaurant Inspection Archive: daily versioned Parquet snapshots of NYC restaurant inspections" class="hero-banner">
 
 ::: {.overview-lead}
-NYC Open Data overwrites the city's restaurant inspection table daily, which removes closed establishments and dismissed violations. This project stores daily Parquet snapshots on [Hugging Face](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections) and runs live DuckDB-WASM analysis in your browser.
+NYC Open Data overwrites the city's restaurant inspection table daily, which removes closed establishments and dismissed violations. This project stores daily Parquet snapshots on [Hugging Face](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections) and runs live DuckDB-WASM analysis in your browser. Snapshots from 2026-12-04 onward come directly from NYC Open Data; earlier ones are a backfill from third-party Wayback Machine captures (see [data provenance](reference/index.html#data-provenance)).
 :::
 
 ```{=html}
