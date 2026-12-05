@@ -74,6 +74,10 @@ body.quarto-dark .filter-summary {
   background: #262626;
 }
 
+body.quarto-dark [id^="ojs-cell"] form > div {
+  background: transparent;
+}
+
 body.quarto-dark [id^="ojs-cell"] svg {
   background: transparent !important;
 }
@@ -248,6 +252,18 @@ body.quarto-dark h4 code {
 [id^="ojs-cell"] form {
   --ctl-radius: 0.5rem;
   accent-color: #0057b8;
+  margin: 0.5rem 0 1.25rem;
+}
+
+[id^="ojs-cell"] form > div:has(> table) {
+  margin-top: 0.75rem;
+  border-radius: var(--ctl-radius);
+  background: transparent;
+}
+
+[id^="ojs-cell"] table th,
+[id^="ojs-cell"] table td {
+  padding: 0.45rem 0.9rem;
 }
 
 [id^="ojs-cell"] select,
