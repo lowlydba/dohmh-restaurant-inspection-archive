@@ -1,0 +1,62 @@
+/* Hide Quarto's copy-code scaffold when an executable OJS cell has echo: false. */
+.code-copy-outer-scaffold:has(> .sourceCode.hidden) {
+  display: none;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 1.5rem;
+}
+
+.metric-card {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--bs-body-bg);
+}
+
+.metric-label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--bs-secondary-color);
+  margin-bottom: 0.25rem;
+}
+
+.metric-value {
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.control-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.sql-error {
+  border: 1px solid var(--bs-danger);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  color: var(--bs-danger-text-emphasis);
+  background: var(--bs-danger-bg-subtle);
+  font-family: var(--bs-font-monospace);
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+
+.hero-banner {
+  width: 100%;
+  max-width: 1080px;
+  height: auto;
+  border-radius: 0.5rem;
+  margin-bottom: 1.25rem;
+}

@@ -46,6 +46,8 @@ class ValidationError(ValueError):
 
 @dataclass(frozen=True)
 class ValidationConfig:
+    """Row-count and establishment-count bounds enforced during CSV validation."""
+
     min_rows: int = DEFAULT_MIN_ROWS
     max_rows: int = DEFAULT_MAX_ROWS
     min_distinct_camis: int = DEFAULT_MIN_DISTINCT_CAMIS
@@ -53,6 +55,8 @@ class ValidationConfig:
 
 @dataclass(frozen=True)
 class SnapshotBuildResult:
+    """Paths, checksums, and summary statistics produced by ``build_snapshot``."""
+
     record_date: str
     parquet_path: Path
     metadata_path: Path
@@ -160,6 +164,7 @@ def load_and_validate_csv(
     *,
     validation: ValidationConfig | None = None,
 ) -> tuple[pa.Table, list[str]]:
+    """Read a DOHMH CSV, cast columns to the canonical Arrow schema, and enforce bounds."""
     cfg = validation or ValidationConfig()
     logger.info("Reading and validating CSV %s", csv_path)
     _, unexpected_columns = _inspect_csv_header(csv_path)
@@ -248,6 +253,7 @@ def build_snapshot(
     validation: ValidationConfig | None = None,
     compression_level: int = 3,
 ) -> SnapshotBuildResult:
+    """Validate a DOHMH CSV and write its Zstd Parquet file and metadata.json snapshot."""
     started = time.monotonic()
     if csv_sha256 is None or csv_bytes is None:
         csv_sha256, csv_bytes = sha256_file(csv_path)

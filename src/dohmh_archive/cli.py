@@ -523,6 +523,7 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Construct the top-level ``dohmh-archive`` argument parser and subcommands."""
     parser = argparse.ArgumentParser(
         prog="dohmh-archive",
         description="Build, validate, inspect, and publish NYC DOHMH inspection Parquet archives.",
@@ -634,6 +635,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Run the ``dohmh-archive`` CLI entry point and return the process exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
     _configure_logging(verbose=args.verbose, quiet=args.quiet)

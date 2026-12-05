@@ -88,6 +88,8 @@ class S3ClientProtocol(Protocol):
 
 @dataclass(frozen=True)
 class PublishResult:
+    """Result returned after evaluating and publishing a snapshot to Hugging Face."""
+
     published: bool
     decision: PublishDecision
     manifest: dict[str, Any]
@@ -150,6 +152,7 @@ def build_hf_commit_operations(
     dataset_card_path: Path,
     update_latest: bool,
 ) -> list[CommitOperationAdd]:
+    """Build the list of Hugging Face Hub commit operations for a snapshot upload."""
     ops: list[CommitOperationAdd] = [
         CommitOperationAdd(
             path_in_repo=f"snapshots/record_date={snapshot.record_date}/inspections.parquet",
@@ -188,6 +191,7 @@ def publish_to_huggingface(
     ensure_repo: bool = True,
     api: HfApiProtocol | None = None,
 ) -> PublishResult:
+    """Commit a snapshot, updated manifest.json, and Dataset Card to Hugging Face Hub."""
     # Leave token=None when unset so huggingface_hub resolves HF_OIDC_RESOURCE before HF_TOKEN.
     hf_api: HfApiProtocol = api or HfApi(token=token)
 
@@ -313,6 +317,7 @@ def download_hf_snapshot(
 
 
 def parse_s3_uri(s3_uri: str) -> tuple[str, str]:
+    """Split an ``s3://bucket/prefix`` URI into ``(bucket, prefix)``."""
     parsed = urlparse(s3_uri)
     if parsed.scheme != "s3" or not parsed.netloc:
         raise ValueError(f"Expected s3://bucket/prefix URI, got: {s3_uri!r}")
@@ -397,6 +402,7 @@ def mirror_to_source_coop(
     force: bool = False,
     s3_client: S3ClientProtocol | None = None,
 ) -> tuple[str, ...]:
+    """Upload snapshot artifacts, Dataset Card, and manifest.json to an S3 mirror."""
     bucket, prefix = parse_s3_uri(s3_uri)
 
     client: S3ClientProtocol | None = s3_client

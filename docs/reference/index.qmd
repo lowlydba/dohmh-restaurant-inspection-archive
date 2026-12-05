@@ -1,0 +1,63 @@
+---
+title: "Reference"
+---
+
+Technical reference for the published archive layout, canonical Parquet schema, CLI interface, Python API, and dataset licensing.
+
+## Python API
+
+Browse the auto-generated package reference in [Python API](api/index.qmd), built from `src/dohmh_archive/` with quartodoc.
+
+## Archive layout
+
+Published snapshots share one layout across Hugging Face ([lowlydba/nyc-dohmh-restaurant-inspections](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections)) and any Source Cooperative S3 mirror:
+
+- `latest/inspections.parquet`: copy of the newest snapshot. The Hugging Face Dataset Card YAML exposes only this file under the default config so the Dataset Viewer does not concatenate every daily snapshot into a duplicated table.
+- `snapshots/record_date=YYYY-MM-DD/inspections.parquet`: immutable Hive-partitioned daily snapshots compressed with Zstd.
+- `snapshots/record_date=YYYY-MM-DD/metadata.json`: row counts, distinct establishment count, SHA-256 checksums, null counts, sentinel counts, and Socrata view metadata for that capture.
+- `manifest.json`: chronological index of all archived snapshots, used for change detection so unchanged runs skip uploading.
+- `README.md`: generated Dataset Card rendered from `src/dohmh_archive/templates/dataset_card.md.tmpl`.
+
+## Canonical Parquet schema
+
+The pipeline maps the 27 user-facing Socrata CSV headers to canonical snake_case Socrata `fieldName` identifiers and omits Socrata's computed region columns (`:@computed_region_*` do not appear in the CSV export).
+
+| Column | Parquet type | Notes |
+| --- | --- | --- |
+| `camis` | `string` | Establishment identifier, non-null |
+| `dba` | `string` | Doing-business-as name |
+| `boro`, `building`, `street` | `string` | Address fields |
+| `zipcode`, `phone` | `string` | Kept as strings to preserve leading zeros |
+| `cuisine_description` | `string` | Raw DOHMH cuisine label |
+| `inspection_date` | `date32` | `1900-01-01` marks permitted, uninspected venues |
+| `action`, `violation_code`, `violation_description` | `string` | Inspection outcome and violation text |
+| `critical_flag`, `grade`, `inspection_type` | `string` | Criticality, letter grade, and inspection category |
+| `score` | `int32` | Violation points |
+| `grade_date` | `date32` | Date a letter grade took effect |
+| `record_date` | `date32` | Date DOHMH generated the extract, non-null |
+| `latitude`, `longitude` | `float64` | `0.0`, `0.0` preserved verbatim when geocoding fails |
+| `community_board`, `council_district`, `census_tract` | `string` | Geographic codes, leading zeros preserved |
+| `bin`, `bbl`, `nta` | `string` | NYC building and neighborhood identifiers |
+| `location` | `string` | Raw WKT point string from Socrata |
+
+## CLI subcommands
+
+The `dohmh-archive` CLI accepts global `-v`/`--verbose` and `-q`/`--quiet` flags (progress logs write to stderr). Every subcommand accepts `--json` for structured stdout output.
+
+| Subcommand | Purpose | Key flags |
+| --- | --- | --- |
+| `run` | Fetch (or read local CSV), validate, convert, and publish | `--dry-run`, `--force`, `--csv`, `--output-dir`, `--keep-csv` |
+| `fetch` | Download raw CSV and Socrata view metadata only | `--output-dir`, `--csv-url`, `--metadata-url` |
+| `snapshot` | Validate and convert a CSV into a staged archive directory | `--csv`, `--output-dir`, `--force`, `--keep-csv` |
+| `publish` | Upload a built snapshot directory to Hugging Face and/or S3 | `--hf-repo-id`, `--source-coop-s3-uri`, `--dry-run`, `--force` |
+| `inspect` | Print summary metadata or Parquet schema for a local snapshot | positional `path` |
+
+Validation defaults (`--min-rows 200000`, `--max-rows 1000000`, `--min-distinct-camis 20000`) guard against truncated Socrata exports.
+
+## Attribution and licensing
+
+- Source: NYC Department of Health and Mental Hygiene (DOHMH), "DOHMH New York City Restaurant Inspection Results" (dataset `43nn-pn8j`), available on [NYC Open Data](https://data.cityofnewyork.us/d/43nn-pn8j).
+- Legal basis: NYC Admin Code § 23-502(d), as amended by Local Law 251 of 2017, makes public datasets available "without any restrictions on their use" and permits OTI/DoITT to require third-party redistributors to identify source, version, and modifications. The dataset is not dedicated under CC0, so the Hugging Face Dataset Card sets `license: other` pointing to the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje).
+- Version and modifications: each archived snapshot records its `record_date` and UTC retrieval timestamp in `metadata.json` and `manifest.json`. Snapshots convert Socrata CSV to Zstd Parquet, normalize headers to Socrata snake_case `fieldName` identifiers, keep identifier and geographic code columns as strings, parse dates to `date32`, and preserve raw sentinel values.
+- Disclaimer: this repository and its published archives are not endorsed by the City of New York. Data is provided for informational purposes under the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje) and [NYC.gov Terms of Use](https://www.nyc.gov/main/terms-of-use), with no warranty as to completeness, accuracy, or fitness for any purpose.
+- Code license: pipeline code in this repository is licensed under the MIT License.

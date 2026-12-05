@@ -26,6 +26,7 @@ def render_dataset_card(
     manifest: dict[str, Any],
     source_repo_url: str = "https://github.com/lowlydba/dohmh-restaurant-inspection-archive",
 ) -> str:
+    """Render the Hugging Face Dataset Card markdown for the given manifest state."""
     latest_date = manifest.get("latest_record_date") or "pending"
     snapshots = manifest.get("snapshots", [])
     snapshot_count = len(snapshots)

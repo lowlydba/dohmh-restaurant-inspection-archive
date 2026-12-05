@@ -1,0 +1,20 @@
+---
+title: "DOHMH Restaurant Inspection Archive"
+subtitle: "Daily Zstd Parquet snapshots and in-browser longitudinal analysis of NYC Open Data 43nn-pn8j"
+---
+
+NYC Department of Health and Mental Hygiene (DOHMH) publishes restaurant inspection results on [NYC Open Data](https://data.cityofnewyork.us/d/43nn-pn8j) as dataset `43nn-pn8j`, overwriting the table in place every day. This project archives daily Zstd-compressed Parquet snapshots to [Hugging Face](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections) and pairs that archive with interactive browser-side DuckDB analysis.
+
+The work splits into two parts:
+
+- Archive pipeline: fetch the daily Socrata CSV extract and view metadata, enforce schema and row-count checks, convert to Zstd Parquet without altering raw sentinel values, and publish immutable snapshots partitioned by `record_date`.
+- Longitudinal analysis: query the published Parquet archive directly in the browser with DuckDB-WASM to inspect grades, cuisine mix, geocoding quality, and neighborhood timelines across snapshots.
+
+## Where to start
+
+- [Tutorial](tutorial/index.qmd): run one local dry-run capture against live NYC Open Data and inspect the generated Parquet snapshot.
+- [How-to Guides](how-to/index.qmd): query the published archive with DuckDB, work with local CSV files, and run repository checks.
+- [Archive Explorer](analysis/index.qmd): run live DuckDB-WASM queries and interactive charts in your browser directly against the published Hugging Face Parquet file.
+- [Neighborhood Timelines](analysis/timelines.qmd): explore uninspected permit records, geocoding coverage, and the multi-snapshot roadmap for neighborhood timeline maps and opening or closing inference.
+- [Reference](reference/index.qmd): check the archive layout, canonical 27-column schema, CLI subcommands, licensing, and auto-generated [Python API](reference/api/index.qmd).
+- [Explanation](explanation/index.qmd): read why this dataset needs daily archiving, what data quirks exist in `43nn-pn8j`, and why this site uses Quarto with DuckDB-WASM.

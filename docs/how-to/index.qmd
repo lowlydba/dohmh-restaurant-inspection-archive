@@ -1,0 +1,105 @@
+---
+title: "How-to Guides"
+---
+
+Task-oriented recipes for querying the published archive, working with local CSV extracts, and building this documentation site.
+
+## Query the published archive with DuckDB
+
+The daily archive lives on Hugging Face at [lowlydba/nyc-dohmh-restaurant-inspections](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections).
+
+### Query the latest snapshot
+
+```sql
+SELECT
+  boro,
+  grade,
+  COUNT(*) AS violation_rows,
+  COUNT(DISTINCT camis) AS establishments
+FROM read_parquet('hf://datasets/lowlydba/nyc-dohmh-restaurant-inspections/latest/inspections.parquet')
+GROUP BY 1, 2
+ORDER BY 1, 4 DESC;
+```
+
+### Estimate presence windows across daily snapshots
+
+Hive partitioning exposes `record_date` as a virtual partition column across every dated snapshot:
+
+```sql
+WITH seen AS (
+  SELECT
+    camis,
+    ANY_VALUE(dba) AS dba,
+    ANY_VALUE(boro) AS boro,
+    MIN(record_date) AS first_seen,
+    MAX(record_date) AS last_seen,
+    BOOL_OR(inspection_date = DATE '1900-01-01') AS observed_pre_inspection
+  FROM read_parquet(
+    'hf://datasets/lowlydba/nyc-dohmh-restaurant-inspections/snapshots/record_date=*/inspections.parquet',
+    hive_partitioning = true
+  )
+  GROUP BY camis
+),
+bounds AS (
+  SELECT MAX(last_seen) AS archive_head FROM seen
+)
+SELECT
+  seen.camis,
+  seen.dba,
+  seen.boro,
+  seen.first_seen,
+  seen.last_seen,
+  seen.observed_pre_inspection,
+  seen.last_seen < bounds.archive_head AS dropped_before_latest
+FROM seen, bounds
+ORDER BY seen.last_seen DESC
+LIMIT 25;
+```
+
+## Work step by step with local CSV files
+
+Download the raw CSV and Socrata view metadata without converting:
+
+```bash
+uv run dohmh-archive fetch --output-dir data
+```
+
+Convert a local CSV into a staged archive directory. Override row-count bounds when testing small fixtures or historical backfills:
+
+```bash
+uv run dohmh-archive snapshot --csv data/source.csv --output-dir out --min-rows 1 --min-distinct-camis 1
+```
+
+Upload an already-built snapshot directory to Hugging Face and an optional Source Cooperative S3 mirror:
+
+```bash
+uv run dohmh-archive publish out/snapshots/record_date=2026-12-04 --hf-repo-id lowlydba/nyc-dohmh-restaurant-inspections
+```
+
+## Run local development checks
+
+Run the same lint, format, typecheck, workflow security audit, and test checks that run in CI:
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check
+uv run zizmor --persona pedantic --offline .
+uv run pytest
+```
+
+## Build and preview the Quarto site locally
+
+Install the docs dependency group and [Quarto CLI](https://quarto.org/docs/get-started/), generate the Python API pages with quartodoc, and preview the site:
+
+```bash
+uv sync --group dev --group docs
+uv run --group docs quartodoc build --config docs/_quarto.yml
+quarto preview docs
+```
+
+To build static HTML into `docs/_site/` without starting a local server:
+
+```bash
+quarto render docs
+```

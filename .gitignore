@@ -20,6 +20,14 @@ historical_archive/
 manifest.json
 metadata.json
 
+# Quarto and quartodoc build outputs
+docs/_site/
+docs/.quarto/
+docs/_freeze/
+docs/reference/api/
+docs/objects.json
+docs/_sidebar.yml
+
 # OS / editor
 .DS_Store
 Thumbs.db
