@@ -4,6 +4,12 @@ subtitle: "Diagnostic baseline and multi-snapshot analysis scaffold"
 echo: false
 ---
 
+::: {.callout-note}
+## Work in progress
+
+Full neighborhood timeline maps and opening or closing inference are planned for Part 2 once daily snapshots accumulate and historical DOHMH dumps are backfilled. The live charts below measure baseline inputs on the latest snapshot today.
+:::
+
 Part 2 of this project combines historical DOHMH extracts with the daily archive under `snapshots/record_date=YYYY-MM-DD/inspections.parquet` to build two longitudinal views:
 
 - Neighborhood timeline maps tracking restaurant density, letter-grade groupings, and a condensed cuisine taxonomy across NTAs, ZIP codes, and council districts.

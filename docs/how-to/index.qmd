@@ -10,6 +10,10 @@ The daily archive lives on Hugging Face at [lowlydba/nyc-dohmh-restaurant-inspec
 
 ### Query the latest snapshot
 
+::: {.panel-tabset}
+
+#### DuckDB SQL
+
 ```sql
 SELECT
   boro,
@@ -20,6 +24,44 @@ FROM read_parquet('hf://datasets/lowlydba/nyc-dohmh-restaurant-inspections/lates
 GROUP BY 1, 2
 ORDER BY 1, 4 DESC;
 ```
+
+#### Python (DuckDB)
+
+```python
+import duckdb
+
+url = "https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections/resolve/main/latest/inspections.parquet"
+result = duckdb.sql(
+    f"""
+    SELECT
+      boro,
+      grade,
+      COUNT(*) AS violation_rows,
+      COUNT(DISTINCT camis) AS establishments
+    FROM read_parquet('{url}')
+    GROUP BY 1, 2
+    ORDER BY 1, 4 DESC
+    """
+)
+result.show()
+```
+
+#### Python (PyArrow)
+
+```python
+import pyarrow.parquet as pq
+from huggingface_hub import hf_hub_download
+
+local_path = hf_hub_download(
+    repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+    filename="latest/inspections.parquet",
+    repo_type="dataset",
+)
+table = pq.read_table(local_path, columns=["camis", "boro", "grade", "score"])
+print(table.num_rows, table.schema.names)
+```
+
+:::
 
 ### Estimate presence windows across daily snapshots
 
@@ -58,11 +100,17 @@ LIMIT 25;
 
 ## Work step by step with local CSV files
 
+::: {.panel-tabset}
+
+#### Fetch
+
 Download the raw CSV and Socrata view metadata without converting:
 
 ```bash
 uv run dohmh-archive fetch --output-dir data
 ```
+
+#### Snapshot
 
 Convert a local CSV into a staged archive directory. Override row-count bounds when testing small fixtures or historical backfills:
 
@@ -70,11 +118,15 @@ Convert a local CSV into a staged archive directory. Override row-count bounds w
 uv run dohmh-archive snapshot --csv data/source.csv --output-dir out --min-rows 1 --min-distinct-camis 1
 ```
 
+#### Publish
+
 Upload an already-built snapshot directory to Hugging Face and an optional Source Cooperative S3 mirror:
 
 ```bash
 uv run dohmh-archive publish out/snapshots/record_date=2026-12-04 --hf-repo-id lowlydba/nyc-dohmh-restaurant-inspections
 ```
+
+:::
 
 ## Run local development checks
 
@@ -90,7 +142,11 @@ uv run pytest
 
 ## Build and preview the Quarto site locally
 
-Install the docs dependency group and [Quarto CLI](https://quarto.org/docs/get-started/), generate the Python API pages with quartodoc, and preview the site:
+Install the docs dependency group and [Quarto CLI](https://quarto.org/docs/get-started/), generate the Python API pages with quartodoc, and preview or render the site:
+
+::: {.panel-tabset}
+
+#### Live preview
 
 ```bash
 uv sync --group dev --group docs
@@ -98,8 +154,14 @@ uv run --group docs quartodoc build --config docs/_quarto.yml
 quarto preview docs
 ```
 
-To build static HTML into `docs/_site/` without starting a local server:
+#### Static build
+
+Build static HTML into `docs/_site/` without starting a local server:
 
 ```bash
+uv sync --group dev --group docs
+uv run --group docs quartodoc build --config docs/_quarto.yml
 quarto render docs
 ```
+
+:::

@@ -38,11 +38,11 @@ NYC Open Data overwrites the city's restaurant inspection table in place every d
 <div class="overview-grid">
   <a href="analysis/index.html" class="overview-card">
     <div class="overview-card-title">Archive Explorer</div>
-    <p class="overview-card-desc">Filter the live snapshot by borough and grade, inspect score distributions, and run custom DuckDB SQL in the browser.</p>
+    <p class="overview-card-desc">Filter the live snapshot by borough and grade, inspect score distributions, and run DuckDB SQL in the browser.</p>
   </a>
   <a href="analysis/timelines.html" class="overview-card">
-    <div class="overview-card-title">Neighborhood Timelines</div>
-    <p class="overview-card-desc">Check geocoding coverage, browse uninspected permit records (<code>1900-01-01</code>), and view the multi-snapshot SQL scaffold.</p>
+    <div class="overview-card-title">Neighborhood Timelines (WIP)</div>
+    <p class="overview-card-desc">Work in progress for Part 2: live geocoding coverage, uninspected permit records (<code>1900-01-01</code>), and the multi-snapshot SQL scaffold.</p>
   </a>
   <a href="tutorial/index.html" class="overview-card">
     <div class="overview-card-title">Tutorial</div>

@@ -34,9 +34,13 @@ uv run dohmh-archive inspect out/snapshots/record_date=2026-12-04
 
 The inspect subcommand reads `metadata.json` when given a snapshot directory, or prints Arrow schema metadata when given a Parquet file directly.
 
-## 4. Query the local Parquet file with DuckDB
+## 4. Query the local Parquet file
 
-If you have the [DuckDB CLI](https://duckdb.org/docs/installation/) installed, run a quick aggregation against `out/latest/inspections.parquet`:
+Run a quick aggregation against `out/latest/inspections.parquet` using either the [DuckDB CLI](https://duckdb.org/docs/installation/) or the PyArrow package already installed in Step 1:
+
+::: {.panel-tabset}
+
+#### DuckDB CLI
 
 ```sql
 SELECT
@@ -48,5 +52,13 @@ FROM read_parquet('out/latest/inspections.parquet')
 GROUP BY 1, 2
 ORDER BY 1, 4 DESC;
 ```
+
+#### Python (PyArrow)
+
+```bash
+uv run python -c "import pyarrow.parquet as pq, pyarrow.compute as pc; t = pq.read_table('out/latest/inspections.parquet', columns=['camis', 'boro', 'grade']); print('rows:', t.num_rows, 'distinct camis:', pc.count_distinct(t['camis']).as_py())"
+```
+
+:::
 
 Next, check the [How-to Guides](../how-to/index.qmd) to query the published Hugging Face dataset directly, or open the [Archive Explorer](../analysis/index.qmd) to run SQL queries in the browser.

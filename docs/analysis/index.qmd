@@ -245,7 +245,7 @@ Plot.plot({
 })
 ```
 
-## Run custom DuckDB SQL
+## Run DuckDB SQL
 
 Edit the query below and click Run query to execute arbitrary DuckDB SQL against the live `inspections` view in your browser.
 
