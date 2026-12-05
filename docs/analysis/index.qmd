@@ -220,6 +220,7 @@ Plot.plot({
 
 This chart caps scores at 60 points to keep the main grading range readable, and excludes uninspected `1900-01-01` sentinel rows. Vertical markers mark 13 points (grade A ceiling) and 27 points (grade B ceiling).
 
+::: {.chart-slot style="--slot-h: 310px"}
 ```{ojs}
 scoreRows = db.query(`
   SELECT
@@ -252,6 +253,7 @@ Plot.plot({
   ]
 })
 ```
+:::
 
 ## Run DuckDB SQL
 

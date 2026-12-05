@@ -16,6 +16,12 @@
   src: url("assets/fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
 }
 
+/* Reserve space for async-rendered charts so the page does not jump when they load. */
+.chart-slot {
+  min-height: var(--slot-h, 300px);
+  margin-bottom: 1rem;
+}
+
 /* Hide Quarto's copy-code scaffold when an executable OJS cell has echo: false. */
 .code-copy-outer-scaffold:has(> .sourceCode.hidden) {
   display: none;
@@ -252,7 +258,7 @@ body.quarto-dark h4 code {
 [id^="ojs-cell"] form {
   --ctl-radius: 0.5rem;
   accent-color: #0057b8;
-  margin: 0.5rem 0 1.25rem;
+  margin: 1rem 0 2.5rem;
 }
 
 [id^="ojs-cell"] input[type="search"] {
