@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from dohmh_archive import __version__
-from dohmh_archive.schema import CSV_DOWNLOAD_URL, METADATA_URL
+from dohmh_archive.schema import CSV_DOWNLOAD_URL, METADATA_URL, ROW_COUNT_URL
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +120,34 @@ def fetch_source_metadata(
         metadata["columnCount"],
     )
     return metadata
+
+
+def fetch_source_row_count(
+    count_url: str = ROW_COUNT_URL,
+    *,
+    timeout: int = DEFAULT_TIMEOUT_SECONDS,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+) -> int:
+    """Fetch the live row count with a SODA ``count(*)`` query, without downloading the CSV.
+
+    Args:
+        count_url: SODA endpoint that returns ``[{"count": "<n>"}]``.
+        timeout: Per-request timeout in seconds.
+        max_retries: Maximum request attempts before giving up.
+
+    Returns:
+        The number of rows currently in the dataset.
+
+    Raises:
+        RuntimeError: If every request attempt fails.
+        ValueError: If the response does not contain a count.
+    """
+    with _urlopen_with_retry(count_url, timeout=timeout, max_retries=max_retries) as response:
+        payload = json.load(response)
+    try:
+        return int(payload[0]["count"])
+    except (IndexError, KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"Unexpected row count response from {count_url}: {payload!r}") from exc
 
 
 def download_csv(

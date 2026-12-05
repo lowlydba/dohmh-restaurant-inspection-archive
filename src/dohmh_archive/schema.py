@@ -12,6 +12,7 @@ CSV_DOWNLOAD_URL = (
     f"https://data.cityofnewyork.us/api/views/{DATASET_ID}/rows.csv?accessType=DOWNLOAD"
 )
 METADATA_URL = f"https://data.cityofnewyork.us/api/views/{DATASET_ID}.json"
+ROW_COUNT_URL = f"https://data.cityofnewyork.us/resource/{DATASET_ID}.json?$select=count(*)"
 
 # Socrata CSV exports human-readable headers; map them to Socrata fieldName identifiers.
 CSV_TO_CANONICAL_COLUMNS: tuple[tuple[str, str], ...] = (

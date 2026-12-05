@@ -196,6 +196,53 @@ def evaluate_publish_decision(
     )
 
 
+def source_unchanged_reason(
+    manifest: dict[str, Any],
+    *,
+    rows_updated_at: int | None,
+    row_count: int | None,
+) -> str | None:
+    """Explain why the live source matches the latest archived snapshot, or return None.
+
+    Both ``rowsUpdatedAt`` and the row count must equal the latest snapshot's
+    ``source_rows_updated_at`` and ``row_count``. Snapshots without a recorded
+    ``source_rows_updated_at`` (such as Wayback backfills) never match.
+
+    Args:
+        manifest: Current manifest, such as from ``load_manifest``.
+        rows_updated_at: ``rowsUpdatedAt`` from the live Socrata view metadata.
+        row_count: Live row count from a SODA ``count(*)`` query.
+
+    Returns:
+        A human-readable reason when the source is unchanged, otherwise ``None``.
+
+    Examples:
+        >>> from dohmh_archive.manifest import source_unchanged_reason
+        >>> manifest = {
+        ...     "snapshots": [
+        ...         {"record_date": "2026-01-05", "source_rows_updated_at": 10, "row_count": 3}
+        ...     ]
+        ... }
+        >>> source_unchanged_reason(manifest, rows_updated_at=10, row_count=3)
+        'source unchanged since latest snapshot 2026-01-05 (rowsUpdatedAt=10, rows=3)'
+        >>> source_unchanged_reason(manifest, rows_updated_at=11, row_count=3) is None
+        True
+    """
+    snapshots: list[dict[str, Any]] = manifest.get("snapshots", [])
+    if not snapshots or rows_updated_at is None or row_count is None:
+        return None
+    latest = snapshots[-1]
+    if (
+        latest.get("source_rows_updated_at") == rows_updated_at
+        and latest.get("row_count") == row_count
+    ):
+        return (
+            f"source unchanged since latest snapshot {latest.get('record_date')} "
+            f"(rowsUpdatedAt={rows_updated_at}, rows={row_count})"
+        )
+    return None
+
+
 def update_manifest(
     manifest: dict[str, Any],
     snapshot: SnapshotBuildResult,
