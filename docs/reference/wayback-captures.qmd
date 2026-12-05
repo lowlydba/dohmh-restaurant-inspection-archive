@@ -1,0 +1,58 @@
+---
+pagetitle: "Wayback Machine captures"
+---
+
+# Wayback Machine captures
+
+Snapshots in this archive dated before 2026-12-04 are a one-time backfill from third-party [Internet Archive Wayback Machine](https://web.archive.org/) captures of NYC Open Data dataset `43nn-pn8j`. They did not come from NYC directly. Snapshots from 2026-12-04 onward are pulled directly from NYC Open Data by the daily pipeline.
+
+This page lists every Wayback capture used: 30 captures, 9,068,285 rows in total. Each link opens the raw, unmodified CSV exactly as the Internet Archive stored it (the `id_` URL form skips the Wayback banner rewriting).
+
+## How to cross-validate
+
+1. Download the capture from the link in the table below.
+2. Compute its SHA-256 (`sha256sum file.csv` or `Get-FileHash file.csv`) over the decompressed CSV bytes.
+3. Compare with the SHA-256 column. The same value is stored as `source.csv_sha256` in the snapshot's `metadata.json` and as `csv_sha256` in `manifest.json`.
+
+## Captures
+
+The record date is the `RECORD DATE` value inside the capture, which is the date DOHMH generated that extract, and is the `record_date` partition the snapshot is stored under. Older captures use 18 or 26 columns instead of the current 27 and were mapped onto the canonical schema.
+
+| Record date | Wayback capture (UTC) | Source columns | Rows | SHA-256 of raw CSV |
+| --- | --- | --- | --- | --- |
+| `2015-09-07` | [2015-09-08 03:19:22 UTC](https://web.archive.org/web/20150908031922id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 18 | 494,643 | `5776ae5659fb6535ac7c00bfd40c8fe0270baa0f1f9079c3d0c4b82be9b408a0` |
+| `2016-12-09` | [2016-12-10 13:42:27 UTC](https://web.archive.org/web/20161210134227id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 18 | 436,667 | `23f98691e2fd26fdabefaffe6940301ee0953e6bec02a21d8998be9f4e4e604e` |
+| `2017-01-15` | [2017-01-15 23:27:58 UTC](https://web.archive.org/web/20170115232758id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 18 | 434,614 | `2084057dea2d0c9c3c33a15fb4d90df8941e3e96f0dd779d8642cf8ec51a16db` |
+| `2017-04-21` | [2017-04-22 17:22:38 UTC](https://web.archive.org/web/20170422172238id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 18 | 420,175 | `222fba86dc1fea54002a3d3a6b26ec380172dc7984e4981b9464063b1bb0011e` |
+| `2017-04-26` | [2017-04-26 21:55:35 UTC](https://web.archive.org/web/20170426215535id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 18 | 419,549 | `75ae15ed996d76a03d800e8217406310a856859705c48619ff42c34bab7141e2` |
+| `2020-11-05` | [2020-11-06 02:06:01 UTC](https://web.archive.org/web/20201106020601id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 26 | 400,144 | `77ae9c843442500ba8251a4cde2a2c5329f31ae8fab401ce0eb2a383ed9a72a0` |
+| `2021-05-29` | [2021-05-29 18:59:23 UTC](https://web.archive.org/web/20210529185923id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 26 | 419,015 | `50ddee0f45a6ac529effd21817eceabadfcf35a5bb47c7f8b57b3af2b2268d70` |
+| `2022-06-25` | [2022-06-26 05:34:05 UTC](https://web.archive.org/web/20220626053405id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv) | 26 | 273,938 | `baa5892fd5bcef1d2cb74ec5f94a42b686bad55f6492e8296e2e8e62ab6f1634` |
+| `2022-11-29` | [2022-11-30 10:35:36 UTC](https://web.archive.org/web/20221130103536id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 231,760 | `97671622b6fe1c5c69a5ca009e8d3926c3b6a7d062413348d52f3f518eae89c0` |
+| `2023-05-10` | [2023-05-10 19:56:16 UTC](https://web.archive.org/web/20230510195616id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 200,255 | `392885fd60e414eda23c148e090b621468901d16174b4a223f14ccf087957b14` |
+| `2023-06-02` | [2023-06-03 14:46:57 UTC](https://web.archive.org/web/20230603144657id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 198,654 | `b969aae7ae595f998b35b9070087c2a1c51ef3adb6f158431a35e6f0f9d239c4` |
+| `2023-08-10` | [2023-08-10 23:20:10 UTC](https://web.archive.org/web/20230810232010id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 201,337 | `874787e2875682ebae1ce62a5a14fe170a5cf28a51ef4ca3866b56ae4c8cca0e` |
+| `2023-11-16` | [2023-11-17 06:36:38 UTC](https://web.archive.org/web/20231117063638id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 208,942 | `baac050daf319773aa4d95042ec2049df75e61b38d547dcd18fb2a881a1bb6ac` |
+| `2024-07-07` | [2024-07-08 11:24:49 UTC](https://web.archive.org/web/20240708112449id_/http://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv) | 27 | 236,870 | `b63067bc8af06549de2d7430e3895686c12e606e3a58854f85ccf5af91a3529d` |
+| `2024-09-27` | [2024-09-28 03:12:15 UTC](https://web.archive.org/web/20240928031215id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 249,848 | `b55c745373df7c3d1f5626aaccf35cb2e6e7bc3ce24ba8e023716a7a1e52ff6e` |
+| `2024-12-04` | [2024-12-05 17:54:41 UTC](https://web.archive.org/web/20241205175441id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 262,634 | `50f4ae80d8a5353a118dbd8788f62868c625859d021c427f056167a05ce83595` |
+| `2024-12-16` | [2024-12-17 00:22:07 UTC](https://web.archive.org/web/20241217002207id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 265,045 | `4a42970e1f4c75b63b8afdffed9bc36d8f3b935920c1a794e75faba3e82545c8` |
+| `2024-12-17` | [2024-12-18 08:48:53 UTC](https://web.archive.org/web/20241218084853id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 265,069 | `dc967362f6f8c54b8596bc5135a24d58f76ee7ed6fba40005f6216f55d531b4d` |
+| `2025-01-31` | [2025-02-01 06:19:47 UTC](https://web.archive.org/web/20250201061947id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 269,265 | `d816f3177410a334fab723ee5bd0969cfcfe7010108425d72887d22b61a8c5dc` |
+| `2025-05-01` | [2025-05-02 07:19:01 UTC](https://web.archive.org/web/20250502071901id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 279,895 | `898b6630067a6fbd5c878feb03c3bde47a444760831ac3c5bbfa11ec4e35b36b` |
+| `2025-07-21` | [2025-07-22 12:08:27 UTC](https://web.archive.org/web/20250722120827id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 288,113 | `9f7688947f9bfd29e70fa5c774eb953ff03d62ca599d514dbab512ca7b97ae77` |
+| `2025-08-01` | [2025-08-02 05:10:02 UTC](https://web.archive.org/web/20250802051002id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 286,886 | `e27ffc824b5835b563a02f08492e752c9cefcfab21dc1450591ec8501e833d0e` |
+| `2025-08-05` | [2025-08-06 18:06:54 UTC](https://web.archive.org/web/20250806180654id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?fourfour=43nn-pn8j&cacheBust=1707766478&date=20240212&accessType=DOWNLOAD) | 27 | 287,270 | `3928b8b1ac346e7fa4739fd9c28c9639154540a2ad5d9654f15219d6cdba1013` |
+| `2025-08-19` | [2025-08-19 22:18:54 UTC](https://web.archive.org/web/20250819221854id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 289,575 | `3dd4400638546f9a71451a290e95afcda7013dde8c803ecbe63a26c3bf870c38` |
+| `2025-09-12` | [2025-09-13 15:01:57 UTC](https://web.archive.org/web/20250913150157id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 289,651 | `47afc8ea30168be97f4f4f368093f05f0bd41660e9b4ed84d978a4d40929427e` |
+| `2025-11-14` | [2025-11-15 13:58:20 UTC](https://web.archive.org/web/20251115135820id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 292,053 | `73dbb01a39030ab85f856a990c9fb9523efa3af1bf93ab98ad18060c3bd2c092` |
+| `2026-01-20` | [2026-01-21 20:50:29 UTC](https://web.archive.org/web/20260121205029id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 295,812 | `ed5c61ebf5c35a872c0e57c52e34f144dd79015b3790fc5860df94c55396c8b9` |
+| `2026-03-12` | [2026-03-12 22:31:46 UTC](https://web.archive.org/web/20260312223146id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 297,028 | `451b957a9734896d985b7101bc9c1f238ee55b79680b0c88e74879a795334933` |
+| `2026-03-20` | [2026-03-23 21:18:18 UTC](https://web.archive.org/web/20260323211818id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 277,750 | `28e28c5ff30515c12304a49c785e982b83aa21c24323caa6084e957f005775b9` |
+| `2026-04-02` | [2026-04-03 01:00:27 UTC](https://web.archive.org/web/20260403010027id_/https://data.cityofnewyork.us/api/views/43nn-pn8j/rows.csv?accessType=DOWNLOAD) | 27 | 295,828 | `7a1751515f66364c90bc9dfd6ee7604bb4f0eb442777a5f6fe918fa569159dd8` |
+
+## Coverage notes
+
+- Captures are irregular, so there are gaps of months to years between some record dates. A snapshot describes the dataset as it stood on its own record date only.
+- Wayback captures can be truncated or incomplete. Check the row count against neighbouring captures before relying on one for counts.
+- The 2026-03-23 capture (record date `2026-03-20`) is truncated: Socrata returned a `500 Internal error` partway through the export, so the file ends in a cut-off row followed by the JSON error body. It has about 18,000 fewer rows than its neighbours. The archive keeps the complete rows that precede the cut-off and drops the 5 malformed trailing lines, so this snapshot is incomplete and should not be used for counts.

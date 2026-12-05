@@ -124,6 +124,12 @@ Upload an already-built snapshot directory to Hugging Face (`--source-coop-s3-ur
 uv run dohmh-archive publish out/snapshots/record_date=2026-12-04 --hf-repo-id lowlydba/nyc-dohmh-restaurant-inspections
 ```
 
+Backfill historical Wayback Machine captures (one-time, maintainer use). Each capture is checked against the SHA-256 in `wayback_manifest.json`, converted with nulls for columns the older exports lacked, and published under its own `record_date`. Backfills never change `latest/inspections.parquet`, and a capture that is not older than the archived latest snapshot is refused. A trailing Socrata error body left by a truncated export is stripped; other malformed rows fail the capture. The row-count minimum defaults to 150,000 (one capture has 198,654 rows). `HF_REPO_ID` is ignored, and omitting `--hf-repo-id` builds locally only:
+
+```bash
+uv run dohmh-archive backfill path/to/wayback_manifest.json --hf-repo-id lowlydba/nyc-dohmh-restaurant-inspections --dry-run
+```
+
 ### Run local development checks
 
 Run the same lint, format, typecheck, and test checks that run in CI:
@@ -183,6 +189,12 @@ The `dohmh-archive` CLI accepts global `-v`/`--verbose` and `-q`/`--quiet` flags
 | inspect | Print summary metadata or Parquet schema for a local snapshot | (positional path) |
 
 Validation defaults (`--min-rows 200000`, `--max-rows 1000000`, `--min-distinct-camis 20000`) guard against truncated Socrata exports.
+
+### Data provenance
+
+- Primary source: NYC Open Data. Snapshots from 2026-12-04 onward are pulled directly from it by the daily pipeline.
+- Historical backfill: earlier snapshots come from third-party Internet Archive Wayback Machine captures of dataset 43nn-pn8j, not from NYC directly. Captures may be incomplete and older ones use 18- or 26-column schemas mapped onto the canonical schema.
+- Cross-validation: in a snapshot's `metadata.json`, `source.csv_url` points at `data.cityofnewyork.us` for direct pulls and at `web.archive.org` for Wayback captures. `source.csv_sha256` and `source.csv_bytes` describe the raw CSV that was converted (`manifest.json` repeats them as `csv_sha256` and `csv_bytes`), so you can hash your own copy and compare; `parquet.sha256` covers the published Parquet file. The [Wayback Machine captures](https://lowlydba.github.io/dohmh-restaurant-inspection-archive/reference/wayback-captures.html) page lists every backfilled capture with its record date, direct Wayback link, and SHA-256.
 
 ### Attribution and licensing
 
