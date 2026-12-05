@@ -1,140 +1,120 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 210" width="1200" height="210" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 200" width="1200" height="200" role="img" aria-labelledby="title desc">
   <title id="title">NYC DOHMH Restaurant Inspection Archive</title>
-  <desc id="desc">Daily versioned Parquet snapshots of NYC Open Data dataset 43nn-pn8j with neighborhood grade history.</desc>
+  <desc id="desc">Daily versioned Parquet snapshots of NYC Open Data dataset 43nn-pn8j.</desc>
   <defs>
     <clipPath id="card-clip">
-      <rect width="1200" height="210" rx="12"/>
+      <rect width="1200" height="200" rx="12"/>
     </clipPath>
     <clipPath id="placard-clip">
-      <rect x="36" y="34" width="108" height="142" rx="7"/>
+      <rect x="36" y="30" width="104" height="140" rx="7"/>
     </clipPath>
     <clipPath id="map-clip">
-      <rect x="816" y="34" width="348" height="142" rx="8"/>
+      <rect x="824" y="30" width="340" height="140" rx="8"/>
     </clipPath>
   </defs>
 
-  <!-- archival paper card with NYC civic blue header rule -->
+  <!-- archival paper card with NYC civic blue top bar -->
   <g clip-path="url(#card-clip)">
-    <rect width="1200" height="210" fill="#F8F6F1"/>
-    <rect width="1200" height="8" fill="#0057B8"/>
+    <rect width="1200" height="200" fill="#F8F6F1"/>
+    <rect width="1200" height="7" fill="#0057B8"/>
   </g>
-  <rect x="0.75" y="0.75" width="1198.5" height="208.5" rx="12" fill="none" stroke="#D6D1C4" stroke-width="1.5"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="198.5" rx="12" fill="none" stroke="#D6D1C4" stroke-width="1.5"/>
 
   <!-- NYC DOHMH window grade placard -->
   <g clip-path="url(#placard-clip)">
-    <rect x="36" y="34" width="108" height="142" fill="#FFFFFF"/>
-    <rect x="36" y="34" width="108" height="26" fill="#0057B8"/>
-    <text x="90" y="51" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#FFFFFF" letter-spacing="1.6">NYC HEALTH</text>
-    <text x="90" y="138" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="78" font-weight="900" fill="#0057B8">A</text>
-    <line x1="48" y1="152" x2="132" y2="152" stroke="#E2E8F0" stroke-width="1"/>
-    <text x="90" y="167" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#475569">43nn-pn8j</text>
+    <rect x="36" y="30" width="104" height="140" fill="#FFFFFF"/>
+    <rect x="36" y="30" width="104" height="25" fill="#0057B8"/>
+    <text x="88" y="46.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#FFFFFF" letter-spacing="1.6">NYC HEALTH</text>
+    <text x="88" y="131" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="76" font-weight="900" fill="#0057B8">A</text>
+    <line x1="48" y1="146" x2="128" y2="146" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="88" y="161" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#475569">43nn-pn8j</text>
   </g>
-  <rect x="36" y="34" width="108" height="142" rx="7" fill="none" stroke="#0057B8" stroke-width="2"/>
+  <rect x="36" y="30" width="104" height="140" rx="7" fill="none" stroke="#0057B8" stroke-width="2"/>
+
+  <!-- Big Apple icon nod + eyebrow -->
+  <g transform="translate(176 53)">
+    <path d="M9,5.8 C9.4,3.4 10.6,2 11.8,1.5" fill="none" stroke="#78350F" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M9.6,5.2 C11.4,2.4 14.4,2.6 14.4,5 C12.6,6.3 10.8,6.1 9.6,5.2 Z" fill="#15803D"/>
+    <path d="M9,6.8 C6.8,5.2 3.2,6 2.7,9.8 C2.2,13.8 4.8,18.2 7.4,18.2 C8.2,18.2 8.6,17.7 9,17.7 C9.4,17.7 9.8,18.2 10.6,18.2 C13.2,18.2 15.8,13.8 15.3,9.8 C14.8,6 11.2,5.2 9,6.8 Z" fill="#DC2626"/>
+    <path d="M5.2,9.4 C5.4,8 6.3,7.3 7.2,7.4" fill="none" stroke="#FCA5A5" stroke-width="1.1" stroke-linecap="round" opacity="0.7"/>
+  </g>
 
   <!-- editorial title and subtitle -->
   <g font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
-    <text x="176" y="56" font-size="11.5" font-weight="700" fill="#0057B8" letter-spacing="1.8">NYC OPEN DATA ARCHIVE  &#183;  DOHMH</text>
-    <text x="176" y="98" font-size="34" font-weight="800" fill="#0F172A" letter-spacing="-0.5">Restaurant Inspection Archive</text>
-    <text x="176" y="126" font-size="16" fill="#475569">Daily versioned Parquet snapshots of NYC restaurant inspections</text>
+    <text x="201" y="68" font-size="11.5" font-weight="700" fill="#0057B8" letter-spacing="1.8">NYC OPEN DATA ARCHIVE  &#183;  DOHMH</text>
+    <text x="176" y="112" font-size="36" font-weight="800" fill="#0F172A" letter-spacing="-0.6">Restaurant Inspection Archive</text>
+    <text x="176" y="143" font-size="16" fill="#475569">Daily versioned Parquet snapshots of NYC restaurant inspections</text>
   </g>
 
-  <!-- daily snapshot timeline -->
-  <g>
-    <line x1="184" y1="156" x2="656" y2="156" stroke="#CBD5E1" stroke-width="2"/>
-    <line x1="496" y1="156" x2="656" y2="156" stroke="#0057B8" stroke-width="2"/>
-
-    <circle cx="184" cy="156" r="4.5" fill="#F8F6F1" stroke="#64748B" stroke-width="2"/>
-    <circle cx="340" cy="156" r="4.5" fill="#F8F6F1" stroke="#64748B" stroke-width="2"/>
-    <circle cx="496" cy="156" r="4.5" fill="#F8F6F1" stroke="#0057B8" stroke-width="2"/>
-    <circle cx="656" cy="156" r="9" fill="#0057B8" fill-opacity="0.16"/>
-    <circle cx="656" cy="156" r="5" fill="#0057B8"/>
-
-    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#64748B">
-      <text x="176" y="177">t-3</text>
-      <text x="331" y="177">t-2</text>
-      <text x="487" y="177">t-1</text>
-      <text x="646" y="177" fill="#0057B8" font-weight="700">latest.parquet</text>
-    </g>
-  </g>
-
-  <!-- stylized Manhattan street grid and neighborhood grade map -->
+  <!-- stylized Manhattan street grid and inspection grade map -->
   <g clip-path="url(#map-clip)">
-    <rect x="816" y="34" width="348" height="142" fill="#FFFFFF"/>
+    <rect x="824" y="30" width="340" height="140" fill="#FFFFFF"/>
 
     <!-- subtle river edges -->
-    <polygon points="816,34 868,34 832,176 816,176" fill="#EBF4FF"/>
-    <polygon points="1134,34 1164,34 1164,176 1106,176" fill="#EBF4FF"/>
+    <polygon points="824,30 872,30 838,170 824,170" fill="#EBF4FF"/>
+    <polygon points="1136,30 1164,30 1164,170 1110,170" fill="#EBF4FF"/>
 
     <!-- Manhattan 29-degree tilted street grid -->
-    <g transform="rotate(29 990 105)" stroke="#E2E8F0" stroke-width="1.2">
-      <!-- avenues -->
-      <line x1="870" y1="-80" x2="870" y2="290"/>
-      <line x1="902" y1="-80" x2="902" y2="290"/>
-      <line x1="934" y1="-80" x2="934" y2="290"/>
-      <line x1="966" y1="-80" x2="966" y2="290" stroke="#CBD5E1" stroke-width="1.8"/>
-      <line x1="998" y1="-80" x2="998" y2="290"/>
-      <line x1="1030" y1="-80" x2="1030" y2="290"/>
-      <line x1="1062" y1="-80" x2="1062" y2="290"/>
-      <line x1="1094" y1="-80" x2="1094" y2="290"/>
-      <!-- cross streets -->
-      <line x1="760" y1="20" x2="1220" y2="20"/>
-      <line x1="760" y1="42" x2="1220" y2="42"/>
-      <line x1="760" y1="64" x2="1220" y2="64"/>
-      <line x1="760" y1="86" x2="1220" y2="86" stroke="#CBD5E1" stroke-width="1.8"/>
-      <line x1="760" y1="108" x2="1220" y2="108"/>
-      <line x1="760" y1="130" x2="1220" y2="130"/>
-      <line x1="760" y1="152" x2="1220" y2="152"/>
-      <line x1="760" y1="174" x2="1220" y2="174"/>
-      <line x1="760" y1="196" x2="1220" y2="196"/>
+    <g transform="rotate(29 994 100)" stroke="#E2E8F0" stroke-width="1.2">
+      <line x1="886" y1="-80" x2="886" y2="280"/>
+      <line x1="922" y1="-80" x2="922" y2="280"/>
+      <line x1="958" y1="-80" x2="958" y2="280" stroke="#CBD5E1" stroke-width="1.8"/>
+      <line x1="994" y1="-80" x2="994" y2="280"/>
+      <line x1="1030" y1="-80" x2="1030" y2="280"/>
+      <line x1="1066" y1="-80" x2="1066" y2="280"/>
+      <line x1="1102" y1="-80" x2="1102" y2="280"/>
+      <line x1="770" y1="22" x2="1220" y2="22"/>
+      <line x1="770" y1="48" x2="1220" y2="48"/>
+      <line x1="770" y1="74" x2="1220" y2="74" stroke="#CBD5E1" stroke-width="1.8"/>
+      <line x1="770" y1="100" x2="1220" y2="100"/>
+      <line x1="770" y1="126" x2="1220" y2="126"/>
+      <line x1="770" y1="152" x2="1220" y2="152"/>
+      <line x1="770" y1="178" x2="1220" y2="178"/>
     </g>
 
     <!-- Grade A establishments -->
     <g fill="#0057B8">
-      <circle cx="888" cy="76" r="4.5"/>
-      <circle cx="916" cy="92" r="4.5"/>
-      <circle cx="944" cy="64" r="4.5"/>
-      <circle cx="974" cy="84" r="4.5"/>
-      <circle cx="1012" cy="70" r="4.5"/>
-      <circle cx="1044" cy="96" r="4.5"/>
-      <circle cx="1080" cy="74" r="4.5"/>
-      <circle cx="902" cy="126" r="4.5"/>
-      <circle cx="958" cy="116" r="4.5"/>
-      <circle cx="1028" cy="124" r="4.5"/>
-      <circle cx="1096" cy="110" r="4.5"/>
+      <circle cx="896" cy="72" r="4.5"/>
+      <circle cx="944" cy="58" r="4.5"/>
+      <circle cx="976" cy="84" r="4.5"/>
+      <circle cx="1024" cy="64" r="4.5"/>
+      <circle cx="1078" cy="72" r="4.5"/>
+      <circle cx="912" cy="118" r="4.5"/>
+      <circle cx="964" cy="114" r="4.5"/>
+      <circle cx="1096" cy="108" r="4.5"/>
     </g>
 
     <!-- Grade B establishments -->
     <g fill="#00875A">
-      <circle cx="932" cy="108" r="4.5"/>
-      <circle cx="994" cy="102" r="4.5"/>
-      <circle cx="1064" cy="120" r="4.5"/>
-      <circle cx="876" cy="114" r="4.5"/>
+      <circle cx="932" cy="96" r="4.5"/>
+      <circle cx="1012" cy="100" r="4.5"/>
+      <circle cx="1056" cy="116" r="4.5"/>
     </g>
 
     <!-- Grade C establishments -->
     <g fill="#D97706">
-      <circle cx="984" cy="58" r="4.5"/>
-      <circle cx="1048" cy="66" r="4.5"/>
+      <circle cx="994" cy="56" r="4.5"/>
+      <circle cx="1046" cy="84" r="4.5"/>
     </g>
 
-    <!-- dropped / closed establishments -->
-    <g fill="#FFFFFF" stroke="#64748B" stroke-width="1.8" stroke-dasharray="2.5 2">
-      <circle cx="924" cy="142" r="4.5"/>
-      <circle cx="1014" cy="136" r="4.5"/>
+    <!-- Grade Pending establishments -->
+    <g fill="#FFFFFF" stroke="#64748B" stroke-width="2">
+      <circle cx="886" cy="136" r="4.2"/>
+      <circle cx="1032" cy="126" r="4.2"/>
     </g>
 
-    <!-- map legend pill -->
-    <rect x="960" y="148" width="196" height="22" rx="5" fill="#FFFFFF" fill-opacity="0.94" stroke="#E2E8F0" stroke-width="1"/>
+    <!-- DOHMH grade legend -->
+    <rect x="984" y="142" width="172" height="22" rx="5" fill="#FFFFFF" fill-opacity="0.94" stroke="#E2E8F0" stroke-width="1"/>
     <g font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#334155">
-      <circle cx="973" cy="159" r="3.5" fill="#0057B8"/>
-      <text x="981" y="162.5">A</text>
-      <circle cx="1003" cy="159" r="3.5" fill="#00875A"/>
-      <text x="1011" y="162.5">B</text>
-      <circle cx="1033" cy="159" r="3.5" fill="#D97706"/>
-      <text x="1041" y="162.5">C</text>
-      <circle cx="1067" cy="159" r="3.5" fill="#FFFFFF" stroke="#64748B" stroke-width="1.5" stroke-dasharray="2 1.5"/>
-      <text x="1076" y="162.5" fill="#64748B">dropped</text>
+      <circle cx="997" cy="153" r="3.5" fill="#0057B8"/>
+      <text x="1005" y="156.5">A</text>
+      <circle cx="1027" cy="153" r="3.5" fill="#00875A"/>
+      <text x="1035" y="156.5">B</text>
+      <circle cx="1057" cy="153" r="3.5" fill="#D97706"/>
+      <text x="1065" y="156.5">C</text>
+      <circle cx="1090" cy="153" r="3.2" fill="#FFFFFF" stroke="#64748B" stroke-width="1.6"/>
+      <text x="1099" y="156.5" fill="#64748B">Pending</text>
     </g>
   </g>
-  <rect x="816" y="34" width="348" height="142" rx="8" fill="none" stroke="#CBD5E1" stroke-width="1.2"/>
+  <rect x="824" y="30" width="340" height="140" rx="8" fill="none" stroke="#CBD5E1" stroke-width="1.2"/>
 </svg>
