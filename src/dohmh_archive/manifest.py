@@ -40,7 +40,14 @@ def load_manifest(path: Path) -> dict[str, Any]:
 
 def save_manifest(manifest: dict[str, Any], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    tmp_path = path.with_suffix(path.suffix + ".part")
+    try:
+        tmp_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        tmp_path.replace(path)
+    except Exception:
+        if tmp_path.exists():
+            tmp_path.unlink()
+        raise
 
 
 def evaluate_publish_decision(

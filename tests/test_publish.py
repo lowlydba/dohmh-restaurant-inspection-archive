@@ -11,7 +11,11 @@ from typing import Any, override
 import httpx2
 import pytest
 import yaml
-from huggingface_hub.errors import EntryNotFoundError, RepositoryNotFoundError
+from huggingface_hub.errors import (
+    LocalEntryNotFoundError,
+    RemoteEntryNotFoundError,
+    RepositoryNotFoundError,
+)
 
 from dohmh_archive.dataset_card import render_dataset_card
 from dohmh_archive.manifest import empty_manifest, update_manifest
@@ -136,7 +140,8 @@ class _FakeHfApi:
     ) -> str:
         self.download_revisions.append(revision)
         if self._existing_manifest is None:
-            raise EntryNotFoundError("not found")
+            response = httpx2.Response(404, request=httpx2.Request("GET", "https://huggingface.co"))
+            raise RemoteEntryNotFoundError("not found", response=response)
         path = self._tmp_path / "remote_manifest.json"
         path.write_text(json.dumps(self._existing_manifest), encoding="utf-8")
         return str(path)
@@ -312,7 +317,8 @@ def test_download_hf_snapshot_fetches_pinned_revision(tmp_path: Path) -> None:
                 return str(src_snap.parquet_path)
             if filename.endswith("metadata.json"):
                 return str(src_snap.metadata_path)
-            raise EntryNotFoundError(filename)
+            response = httpx2.Response(404, request=httpx2.Request("GET", "https://huggingface.co"))
+            raise RemoteEntryNotFoundError(filename, response=response)
 
     api = _DownloadHfApi(existing_manifest=None, tmp_path=tmp_path)
     downloaded = download_hf_snapshot(
@@ -343,6 +349,60 @@ def test_stage_local_archive_tracks_only_installed_snapshots(tmp_path: Path) -> 
     local_manifest = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
     assert [s["record_date"] for s in local_manifest["snapshots"]] == ["2026-12-04"]
     assert local_manifest["latest_record_date"] == "2026-12-04"
+
+
+def test_fetch_hf_manifest_propagates_local_entry_not_found(tmp_path: Path) -> None:
+    snap = _build_local_fake_snapshot(tmp_path, "2026-12-04", "csv-1")
+
+    class _NetworkFailureHfApi(_FakeHfApi):
+        @override
+        def hf_hub_download(
+            self,
+            *,
+            repo_id: str,
+            filename: str,
+            repo_type: str,
+            revision: str | None = None,
+        ) -> str:
+            raise LocalEntryNotFoundError("connection timed out")
+
+    api = _NetworkFailureHfApi(existing_manifest=None, tmp_path=tmp_path)
+    with pytest.raises(LocalEntryNotFoundError, match="connection timed out"):
+        publish_to_huggingface(
+            snapshot=snap,
+            repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+            api=api,
+        )
+    assert api.commits == []
+
+
+def test_stage_local_archive_does_not_write_manifest_if_latest_copy_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import shutil
+
+    from dohmh_archive import publish
+
+    snap = _build_local_fake_snapshot(tmp_path / "stage", "2026-12-04", "csv-1")
+    out_dir = tmp_path / "out"
+    real_copy2 = shutil.copy2
+
+    def _failing_copy2(src: str | Path, dst: str | Path, *args: Any, **kwargs: Any) -> Any:
+        if "latest" in Path(dst).parts:
+            raise OSError("no space left on device")
+        return real_copy2(src, dst, *args, **kwargs)
+
+    monkeypatch.setattr(publish.shutil, "copy2", _failing_copy2)
+
+    with pytest.raises(OSError, match="no space left on device"):
+        stage_local_archive(
+            snapshot=snap,
+            output_dir=out_dir,
+            hf_repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+        )
+
+    assert not (out_dir / "manifest.json").exists()
+    assert not (out_dir / "latest" / "inspections.parquet").exists()
 
 
 def test_parse_s3_uri_rejects_invalid_scheme() -> None:

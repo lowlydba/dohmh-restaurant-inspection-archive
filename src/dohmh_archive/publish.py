@@ -12,7 +12,11 @@ from typing import Any, Protocol
 from urllib.parse import urlparse
 
 from huggingface_hub import CommitOperationAdd, HfApi
-from huggingface_hub.errors import EntryNotFoundError, HfHubHTTPError, RepositoryNotFoundError
+from huggingface_hub.errors import (
+    HfHubHTTPError,
+    RemoteEntryNotFoundError,
+    RepositoryNotFoundError,
+)
 
 from dohmh_archive.dataset_card import render_dataset_card
 from dohmh_archive.manifest import (
@@ -121,7 +125,7 @@ def fetch_hf_manifest(
             repo_type="dataset",
             revision=revision,
         )
-    except (EntryNotFoundError, RepositoryNotFoundError):
+    except (RemoteEntryNotFoundError, RepositoryNotFoundError):
         logger.info("No existing remote manifest.json found; starting new manifest")
         return empty_manifest()
     except HfHubHTTPError as exc:
@@ -488,6 +492,18 @@ def mirror_to_source_coop(
     return uploaded_keys
 
 
+def _copy_atomic(src: Path, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = dest.with_suffix(dest.suffix + ".part")
+    try:
+        shutil.copy2(src, tmp_path)
+        tmp_path.replace(dest)
+    except Exception:
+        if tmp_path.exists():
+            tmp_path.unlink()
+        raise
+
+
 def stage_local_archive(
     *,
     snapshot: SnapshotBuildResult,
@@ -501,14 +517,13 @@ def stage_local_archive(
     dest_parquet = snapshot_dir / "inspections.parquet"
     dest_metadata = snapshot_dir / "metadata.json"
     if snapshot.parquet_path.resolve() != dest_parquet.resolve():
-        shutil.copy2(snapshot.parquet_path, dest_parquet)
+        _copy_atomic(snapshot.parquet_path, dest_parquet)
     if snapshot.metadata_path.resolve() != dest_metadata.resolve():
-        shutil.copy2(snapshot.metadata_path, dest_metadata)
+        _copy_atomic(snapshot.metadata_path, dest_metadata)
 
     manifest_path = output_dir / "manifest.json"
     local_manifest = load_manifest(manifest_path)
     updated_local_manifest = update_manifest(local_manifest, snapshot)
-    save_manifest(updated_local_manifest, manifest_path)
 
     card_path = output_dir / "README.md"
     card_path.write_text(
@@ -518,7 +533,9 @@ def stage_local_archive(
 
     if updated_local_manifest["latest_record_date"] == snapshot.record_date:
         latest_dir = output_dir / "latest"
-        latest_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(dest_parquet, latest_dir / "inspections.parquet")
+        _copy_atomic(dest_parquet, latest_dir / "inspections.parquet")
+
+    # Save manifest.json last so a failed README or latest/ write leaves the date retryable.
+    save_manifest(updated_local_manifest, manifest_path)
 
     return dest_parquet, dest_metadata
