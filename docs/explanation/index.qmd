@@ -8,7 +8,7 @@ Background on why NYC's restaurant inspection dataset requires an append-only ar
 
 NYC Open Data refreshes the restaurant inspection table every day and overwrites it in place. Closed establishments leave the feed over time, and dismissed violations disappear after adjudication. These daily overwrites erase change over time, which makes the live table unreliable for longitudinal questions. DOHMH notes that the live table does not fit historical analysis, and the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje) state that "Older versions of data sets will not be retained."
 
-Most public analyses of DOHMH inspections treat the portal export as a single point-in-time snapshot. This project treats that ephemeral table as an append-only time series instead. Each day, the pipeline downloads the CSV extract and view metadata before the next overwrite, validates the schema and row bounds, and writes a Zstd Parquet file with raw semantics intact. It then appends an immutable `record_date=YYYY-MM-DD` partition to a public Hugging Face dataset (with an optional S3 mirror to Source Cooperative). Storing Parquet on Hugging Face keeps the Git repository small and lets anyone query individual snapshots or the full history over HTTP with DuckDB or PyArrow.
+Most public analyses of DOHMH inspections treat the portal export as a single point-in-time snapshot. This project treats that ephemeral table as an append-only time series instead. Each day, the pipeline downloads the CSV extract and view metadata before the next overwrite, validates the schema and row bounds, and writes a Zstd Parquet file with raw semantics intact. It then appends an immutable `record_date=YYYY-MM-DD` partition to a public Hugging Face dataset. The CLI includes experimental S3 mirroring code for a potential future Source Cooperative mirror, though only Hugging Face is active today. Storing Parquet on Hugging Face keeps the Git repository small and lets anyone query individual snapshots or the full history over HTTP with DuckDB or PyArrow.
 
 ## Project scope and status
 
@@ -38,7 +38,6 @@ Quarto builds documentation and analysis into one static site on GitHub Pages. V
 flowchart LR
   NYC["NYC Open Data<br/>Ephemeral daily CSV<br/>(overwritten in place)"] -->|Daily snapshot workflow| PIPE["dohmh-archive<br/>Validate + Zstd Parquet"]
   PIPE -->|Append-only partitions + latest/| HF["Hugging Face Dataset<br/>Day 1 + Day 2 + ... + Day N"]
-  PIPE -.->|Optional S3 mirror| SC["Source Cooperative"]
   REPO["GitHub Repository<br/>docs/ + src/"] -->|Docs workflow<br/>quartodoc + quarto render| GHP["GitHub Pages<br/>Static HTML + OJS"]
   GHP -->|Static site| BROWSER["Visitor Browser<br/>DuckDB-WASM + Plot"]
   HF -->|CORS HTTP range reads| BROWSER

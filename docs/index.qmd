@@ -19,12 +19,7 @@ NYC Open Data overwrites the city's restaurant inspection table daily, which rem
 
 ## How it works
 
-```{mermaid}
-flowchart LR
-  NYC["NYC Open Data<br/>Ephemeral daily CSV<br/>(overwritten in place)"] -->|Capture before overwrite| PIPE["dohmh-archive<br/>Validate + Zstd Parquet"]
-  PIPE -->|Append-only partitions| HF["Hugging Face Dataset<br/>Day 1 + Day 2 + ... + Day N<br/>(+ latest/ pointer)"]
-  HF -->|HTTP range reads| SITE["This Site<br/>DuckDB-WASM + Plot"]
-```
+<img src="assets/how-it-works.svg" alt="Data flow: NYC Open Data overwrites its daily CSV in place; dohmh-archive validates and converts each extract to Zstd Parquet; Hugging Face appends immutable dated partitions; your browser queries Parquet over HTTP range requests with DuckDB-WASM." class="flow-diagram">
 
 ```{=html}
 <div class="overview-grid">

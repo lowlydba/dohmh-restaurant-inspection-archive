@@ -71,6 +71,15 @@
   display: block;
 }
 
+.flow-diagram {
+  width: 100%;
+  max-width: 1080px;
+  height: auto;
+  border-radius: 0.75rem;
+  margin: 0.5rem 0 1.25rem;
+  display: block;
+}
+
 .overview-lead {
   font-size: 1.08rem;
   line-height: 1.6;

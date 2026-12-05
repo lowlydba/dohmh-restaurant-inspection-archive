@@ -10,7 +10,7 @@ Browse the auto-generated package reference in [Python API](api/index.qmd), buil
 
 ## Archive layout
 
-Published snapshots share one layout across Hugging Face ([lowlydba/nyc-dohmh-restaurant-inspections](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections)) and any Source Cooperative S3 mirror:
+Published snapshots on Hugging Face ([lowlydba/nyc-dohmh-restaurant-inspections](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections)) use this layout (any potential future S3 mirror would match it):
 
 ```text
 lowlydba/nyc-dohmh-restaurant-inspections/

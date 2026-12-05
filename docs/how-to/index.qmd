@@ -120,7 +120,7 @@ uv run dohmh-archive snapshot --csv data/source.csv --output-dir out --min-rows 
 
 #### Publish
 
-Upload a built snapshot directory to Hugging Face and an optional Source Cooperative S3 mirror:
+Upload a built snapshot directory to Hugging Face (an optional `--source-coop-s3-uri` flag also exists for a potential future Source Cooperative S3 mirror, not currently enabled):
 
 ```bash
 uv run dohmh-archive publish out/snapshots/record_date=2026-12-04 --hf-repo-id lowlydba/nyc-dohmh-restaurant-inspections

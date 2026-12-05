@@ -11,7 +11,7 @@ Install [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer, then clone th
 ## 1. Install dependencies
 
 ```bash
-uv sync --group dev --extra mirror
+uv sync --group dev
 ```
 
 ## 2. Capture and convert today's live extract
