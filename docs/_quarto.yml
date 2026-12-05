@@ -62,7 +62,7 @@ format:
     theme:
       light: cosmo
       dark: darkly
-    mainfont: "Atkinson Hyperlegible"
+    mainfont: "Segoe UI, system-ui, -apple-system, Roboto, Helvetica Neue, Arial, sans-serif"
     monofont: "JetBrains Mono"
     fontsize: 1.05rem
     highlight-style: github
