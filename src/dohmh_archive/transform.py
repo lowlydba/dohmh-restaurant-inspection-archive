@@ -1,0 +1,324 @@
+"""Validate DOHMH CSV snapshots and convert them to Zstd-compressed Parquet."""
+
+from __future__ import annotations
+
+import csv
+import datetime as dt
+import json
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, TypeAlias
+
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.csv as pa_csv
+import pyarrow.parquet as pq
+
+if TYPE_CHECKING:
+    ArrowColumn: TypeAlias = pa.Array[Any] | pa.ChunkedArray[Any]
+
+from dohmh_archive.fetch import sha256_file
+from dohmh_archive.schema import (
+    CANONICAL_COLUMNS,
+    CSV_DOWNLOAD_URL,
+    CSV_TO_CANONICAL_COLUMNS,
+    DATASET_ID,
+    DATE_COLUMNS,
+    FLOAT_COLUMNS,
+    INT_COLUMNS,
+    METADATA_URL,
+    PARQUET_SCHEMA,
+    REQUIRED_CSV_COLUMNS,
+    UNINSPECTED_SENTINEL_DATE,
+)
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_MIN_ROWS = 200_000
+DEFAULT_MAX_ROWS = 1_000_000
+DEFAULT_MIN_DISTINCT_CAMIS = 20_000
+
+
+class ValidationError(ValueError):
+    """Raised when a downloaded CSV violates schema or sanity checks."""
+
+
+@dataclass(frozen=True)
+class ValidationConfig:
+    min_rows: int = DEFAULT_MIN_ROWS
+    max_rows: int = DEFAULT_MAX_ROWS
+    min_distinct_camis: int = DEFAULT_MIN_DISTINCT_CAMIS
+
+
+@dataclass(frozen=True)
+class SnapshotBuildResult:
+    record_date: str
+    parquet_path: Path
+    metadata_path: Path
+    parquet_sha256: str
+    parquet_bytes: int
+    csv_sha256: str
+    csv_bytes: int
+    row_count: int
+    distinct_camis: int
+    metadata: dict[str, Any]
+
+
+def _inspect_csv_header(csv_path: Path) -> tuple[list[str], list[str]]:
+    with csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
+        reader = csv.reader(fh)
+        try:
+            header = next(reader)
+        except StopIteration as exc:
+            raise ValidationError("CSV file is empty") from exc
+
+    if len(set(header)) != len(header):
+        seen: set[str] = set()
+        duplicates: list[str] = []
+        for col in header:
+            if col in seen:
+                duplicates.append(col)
+            else:
+                seen.add(col)
+        raise ValidationError(f"Duplicate CSV header columns: {duplicates}")
+
+    header_set = set(header)
+    missing = [col for col in REQUIRED_CSV_COLUMNS if col not in header_set]
+    if missing:
+        raise ValidationError(f"Missing required CSV columns: {missing}")
+
+    required_set = set(REQUIRED_CSV_COLUMNS)
+    unexpected = [col for col in header if col not in required_set]
+    if unexpected:
+        logger.warning("Unexpected extra CSV columns ignored in v1 schema: %s", unexpected)
+
+    return header, unexpected
+
+
+def _trim_or_null(column: pa.ChunkedArray[Any]) -> ArrowColumn:
+    trimmed = pc.utf8_trim_whitespace(column)
+    is_empty = pc.equal(trimmed, pa.scalar("", type=pa.string()))
+    return pc.if_else(is_empty, pa.scalar(None, type=pa.string()), trimmed)
+
+
+def _parse_date_column(column: pa.ChunkedArray[Any], column_name: str) -> ArrowColumn:
+    cleaned = _trim_or_null(column)
+    try:
+        parsed_ts = pc.strptime(cleaned, format="%m/%d/%Y", unit="s", error_is_null=False)
+        return pc.cast(parsed_ts, pa.date32())
+    except pa.ArrowInvalid as exc:
+        raise ValidationError(
+            f"Invalid MM/DD/YYYY date value in column '{column_name}': {exc}"
+        ) from exc
+
+
+def _parse_int_column(column: pa.ChunkedArray[Any], column_name: str) -> ArrowColumn:
+    cleaned = _trim_or_null(column)
+    try:
+        return pc.cast(cleaned, pa.int32())
+    except pa.ArrowInvalid as exc:
+        raise ValidationError(f"Invalid integer value in column '{column_name}': {exc}") from exc
+
+
+def _parse_float_column(column: pa.ChunkedArray[Any], column_name: str) -> ArrowColumn:
+    cleaned = _trim_or_null(column)
+    try:
+        return pc.cast(cleaned, pa.float64())
+    except pa.ArrowInvalid as exc:
+        raise ValidationError(f"Invalid float value in column '{column_name}': {exc}") from exc
+
+
+def load_and_validate_csv(
+    csv_path: Path,
+    *,
+    validation: ValidationConfig | None = None,
+) -> tuple[pa.Table, list[str]]:
+    cfg = validation or ValidationConfig()
+    _, unexpected_columns = _inspect_csv_header(csv_path)
+
+    # Read every required column as raw string with only "" treated as null so
+    # leading zeros and literal tokens like "N/A" or "None" stay intact.
+    read_options = pa_csv.ReadOptions(encoding="utf8", block_size=16 * 1024 * 1024)
+    parse_options = pa_csv.ParseOptions(newlines_in_values=True)
+    convert_options = pa_csv.ConvertOptions(
+        column_types={col: pa.string() for col in REQUIRED_CSV_COLUMNS},
+        include_columns=list(REQUIRED_CSV_COLUMNS),
+        null_values=[""],
+        strings_can_be_null=True,
+        quoted_strings_can_be_null=True,
+    )
+
+    try:
+        raw_table = pa_csv.read_csv(
+            csv_path,
+            read_options=read_options,
+            parse_options=parse_options,
+            convert_options=convert_options,
+        )
+    except pa.ArrowInvalid as exc:
+        raise ValidationError(f"Failed to parse CSV '{csv_path}': {exc}") from exc
+
+    row_count = raw_table.num_rows
+    if row_count < cfg.min_rows or row_count > cfg.max_rows:
+        raise ValidationError(
+            f"Row count {row_count} is outside allowed bounds [{cfg.min_rows}, {cfg.max_rows}]"
+        )
+
+    arrays: list[ArrowColumn] = []
+    for src_name, dst_name in CSV_TO_CANONICAL_COLUMNS:
+        col = raw_table[src_name]
+        if dst_name in DATE_COLUMNS:
+            arrays.append(_parse_date_column(col, dst_name))
+        elif dst_name in INT_COLUMNS:
+            arrays.append(_parse_int_column(col, dst_name))
+        elif dst_name in FLOAT_COLUMNS:
+            arrays.append(_parse_float_column(col, dst_name))
+        else:
+            arrays.append(col)
+
+    table = pa.Table.from_arrays(arrays, schema=PARQUET_SCHEMA)
+
+    camis_col = table["camis"]
+    if camis_col.null_count > 0:
+        raise ValidationError(
+            f"Found {camis_col.null_count} null values in required column 'camis'"
+        )
+
+    distinct_camis = pc.count_distinct(camis_col).as_py()
+    if distinct_camis is None or distinct_camis < cfg.min_distinct_camis:
+        raise ValidationError(
+            f"Distinct camis count {distinct_camis} is below minimum {cfg.min_distinct_camis}"
+        )
+
+    record_date_col = table["record_date"]
+    if record_date_col.null_count > 0:
+        raise ValidationError(
+            f"Found {record_date_col.null_count} null values in required column 'record_date'"
+        )
+
+    return table, unexpected_columns
+
+
+def _count_matching(mask: ArrowColumn) -> int:
+    total = pc.sum(mask).as_py()
+    return int(total) if total is not None else 0
+
+
+def build_snapshot(
+    csv_path: Path,
+    output_dir: Path,
+    *,
+    csv_sha256: str | None = None,
+    csv_bytes: int | None = None,
+    fetched_at: str | None = None,
+    source_metadata: dict[str, Any] | None = None,
+    csv_url: str = CSV_DOWNLOAD_URL,
+    metadata_url: str = METADATA_URL,
+    validation: ValidationConfig | None = None,
+    compression_level: int = 3,
+) -> SnapshotBuildResult:
+    if csv_sha256 is None or csv_bytes is None:
+        csv_sha256, csv_bytes = sha256_file(csv_path)
+
+    fetched_ts = fetched_at or dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat().replace(
+        "+00:00", "Z"
+    )
+
+    table, unexpected_columns = load_and_validate_csv(csv_path, validation=validation)
+
+    distinct_record_dates = sorted(
+        d.isoformat() for d in pc.unique(table["record_date"]).to_pylist() if d is not None
+    )
+    if not distinct_record_dates:
+        raise ValidationError("No non-null record_date values found")
+    if len(distinct_record_dates) > 1:
+        logger.warning(
+            "Multiple record_date values found in snapshot: %s; using max",
+            distinct_record_dates,
+        )
+    record_date = distinct_record_dates[-1]
+
+    snapshot_dir = output_dir / "snapshots" / f"record_date={record_date}"
+    snapshot_dir.mkdir(parents=True, exist_ok=True)
+    parquet_path = snapshot_dir / "inspections.parquet"
+    metadata_path = snapshot_dir / "metadata.json"
+
+    pq.write_table(
+        table,
+        parquet_path,
+        compression="zstd",
+        compression_level=compression_level,
+        use_dictionary=True,
+        write_statistics=True,
+    )
+    parquet_sha256, parquet_bytes = sha256_file(parquet_path)
+
+    row_count = table.num_rows
+    distinct_camis = int(pc.count_distinct(table["camis"]).as_py())
+
+    sentinel_scalar = pa.scalar(UNINSPECTED_SENTINEL_DATE, type=pa.date32())
+    sentinel_mask = pc.equal(table["inspection_date"], sentinel_scalar)
+    uninspected_sentinel_rows = _count_matching(sentinel_mask)
+
+    non_sentinel_dates = pc.filter(
+        table["inspection_date"],
+        pc.and_(pc.is_valid(table["inspection_date"]), pc.invert(sentinel_mask)),
+    )
+    min_insp = pc.min(non_sentinel_dates).as_py() if len(non_sentinel_dates) > 0 else None
+    max_insp = pc.max(non_sentinel_dates).as_py() if len(non_sentinel_dates) > 0 else None
+
+    zero_float = pa.scalar(0.0, type=pa.float64())
+    zero_coord_mask = pc.and_(
+        pc.equal(table["latitude"], zero_float),
+        pc.equal(table["longitude"], zero_float),
+    )
+    zero_coordinate_rows = _count_matching(zero_coord_mask)
+
+    null_counts = {name: int(table[name].null_count) for name in CANONICAL_COLUMNS}
+
+    metadata: dict[str, Any] = {
+        "schema_version": 1,
+        "dataset_id": DATASET_ID,
+        "record_date": record_date,
+        "distinct_record_dates": distinct_record_dates,
+        "row_count": row_count,
+        "distinct_camis": distinct_camis,
+        "uninspected_sentinel_rows": uninspected_sentinel_rows,
+        "zero_coordinate_rows": zero_coordinate_rows,
+        "min_inspection_date": min_insp.isoformat() if min_insp is not None else None,
+        "max_inspection_date": max_insp.isoformat() if max_insp is not None else None,
+        "parquet": {
+            "path": f"snapshots/record_date={record_date}/inspections.parquet",
+            "compression": "zstd",
+            "compression_level": compression_level,
+            "bytes": parquet_bytes,
+            "sha256": parquet_sha256,
+        },
+        "source": {
+            "csv_url": csv_url,
+            "metadata_url": metadata_url,
+            "fetched_at": fetched_ts,
+            "csv_bytes": csv_bytes,
+            "csv_sha256": csv_sha256,
+            "view_metadata": source_metadata or {},
+            "unexpected_source_columns": unexpected_columns,
+        },
+        "columns": [{"name": field.name, "type": str(field.type)} for field in PARQUET_SCHEMA],
+        "null_counts": null_counts,
+    }
+
+    metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+
+    return SnapshotBuildResult(
+        record_date=record_date,
+        parquet_path=parquet_path,
+        metadata_path=metadata_path,
+        parquet_sha256=parquet_sha256,
+        parquet_bytes=parquet_bytes,
+        csv_sha256=csv_sha256,
+        csv_bytes=csv_bytes,
+        row_count=row_count,
+        distinct_camis=distinct_camis,
+        metadata=metadata,
+    )

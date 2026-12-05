@@ -1,0 +1,335 @@
+"""Publish snapshots to Hugging Face and optionally mirror to Source Cooperative."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import shutil
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+from urllib.parse import urlparse
+
+from huggingface_hub import CommitOperationAdd, HfApi
+from huggingface_hub.errors import EntryNotFoundError, HfHubHTTPError, RepositoryNotFoundError
+
+from dohmh_archive.dataset_card import render_dataset_card
+from dohmh_archive.manifest import (
+    PublishDecision,
+    empty_manifest,
+    evaluate_publish_decision,
+    save_manifest,
+    update_manifest,
+)
+from dohmh_archive.transform import SnapshotBuildResult
+
+logger = logging.getLogger(__name__)
+
+
+class HfApiProtocol(Protocol):
+    def create_repo(
+        self,
+        *,
+        repo_id: str,
+        repo_type: str,
+        exist_ok: bool,
+        private: bool,
+    ) -> Any: ...
+
+    def hf_hub_download(
+        self,
+        *,
+        repo_id: str,
+        filename: str,
+        repo_type: str,
+    ) -> str: ...
+
+    def create_commit(
+        self,
+        *,
+        repo_id: str,
+        repo_type: str,
+        operations: list[CommitOperationAdd],
+        commit_message: str,
+    ) -> Any: ...
+
+
+class S3ClientProtocol(Protocol):
+    def upload_file(
+        self,
+        Filename: str,
+        Bucket: str,
+        Key: str,
+        ExtraArgs: dict[str, Any] | None = None,
+    ) -> Any: ...
+
+
+@dataclass(frozen=True)
+class PublishResult:
+    published: bool
+    decision: PublishDecision
+    manifest: dict[str, Any]
+    commit_url: str | None = None
+    mirrored_keys: tuple[str, ...] = ()
+
+
+def fetch_hf_manifest(api: HfApiProtocol, repo_id: str) -> dict[str, Any]:
+    """Download manifest.json from Hugging Face if it exists, otherwise return an empty manifest."""
+    try:
+        local_path = api.hf_hub_download(
+            repo_id=repo_id,
+            filename="manifest.json",
+            repo_type="dataset",
+        )
+    except (EntryNotFoundError, RepositoryNotFoundError):
+        return empty_manifest()
+    except HfHubHTTPError as exc:
+        if exc.response is not None and exc.response.status_code == 404:
+            return empty_manifest()
+        raise
+
+    return json.loads(Path(local_path).read_text(encoding="utf-8"))
+
+
+def build_hf_commit_operations(
+    *,
+    snapshot: SnapshotBuildResult,
+    manifest_path: Path,
+    dataset_card_path: Path,
+    update_latest: bool,
+) -> list[CommitOperationAdd]:
+    ops: list[CommitOperationAdd] = [
+        CommitOperationAdd(
+            path_in_repo=f"snapshots/record_date={snapshot.record_date}/inspections.parquet",
+            path_or_fileobj=str(snapshot.parquet_path),
+        ),
+        CommitOperationAdd(
+            path_in_repo=f"snapshots/record_date={snapshot.record_date}/metadata.json",
+            path_or_fileobj=str(snapshot.metadata_path),
+        ),
+        CommitOperationAdd(
+            path_in_repo="manifest.json",
+            path_or_fileobj=str(manifest_path),
+        ),
+        CommitOperationAdd(
+            path_in_repo="README.md",
+            path_or_fileobj=str(dataset_card_path),
+        ),
+    ]
+    if update_latest:
+        ops.append(
+            CommitOperationAdd(
+                path_in_repo="latest/inspections.parquet",
+                path_or_fileobj=str(snapshot.parquet_path),
+            )
+        )
+    return ops
+
+
+def publish_to_huggingface(
+    *,
+    snapshot: SnapshotBuildResult,
+    repo_id: str,
+    token: str | None = None,
+    force: bool = False,
+    dry_run: bool = False,
+    ensure_repo: bool = True,
+    api: HfApiProtocol | None = None,
+) -> PublishResult:
+    hf_api: HfApiProtocol = api or HfApi(token=token or os.environ.get("HF_TOKEN"))
+    if ensure_repo and not dry_run:
+        hf_api.create_repo(repo_id=repo_id, repo_type="dataset", exist_ok=True, private=False)
+
+    current_manifest = fetch_hf_manifest(hf_api, repo_id)
+    decision = evaluate_publish_decision(
+        current_manifest,
+        record_date=snapshot.record_date,
+        csv_sha256=snapshot.csv_sha256,
+        force=force,
+    )
+    if not decision.should_publish:
+        logger.info("Skipping Hugging Face publish: %s", decision.reason)
+        return PublishResult(published=False, decision=decision, manifest=current_manifest)
+
+    updated_manifest = update_manifest(current_manifest, snapshot)
+
+    if dry_run:
+        logger.info(
+            "Dry run: would publish record_date=%s to Hugging Face dataset %s (update_latest=%s)",
+            snapshot.record_date,
+            repo_id,
+            decision.update_latest,
+        )
+        return PublishResult(published=False, decision=decision, manifest=updated_manifest)
+
+    with tempfile.TemporaryDirectory(prefix="dohmh-hf-stage-") as tmp:
+        stage_dir = Path(tmp)
+        manifest_path = stage_dir / "manifest.json"
+        save_manifest(updated_manifest, manifest_path)
+
+        dataset_card_path = stage_dir / "README.md"
+        dataset_card_path.write_text(
+            render_dataset_card(hf_repo_id=repo_id, manifest=updated_manifest),
+            encoding="utf-8",
+        )
+
+        operations = build_hf_commit_operations(
+            snapshot=snapshot,
+            manifest_path=manifest_path,
+            dataset_card_path=dataset_card_path,
+            update_latest=decision.update_latest,
+        )
+
+        commit_info = hf_api.create_commit(
+            repo_id=repo_id,
+            repo_type="dataset",
+            operations=operations,
+            commit_message=f"Archive DOHMH inspection snapshot {snapshot.record_date}",
+        )
+
+    commit_url = getattr(commit_info, "commit_url", None)
+    logger.info("Published record_date=%s to Hugging Face: %s", snapshot.record_date, commit_url)
+    return PublishResult(
+        published=True,
+        decision=decision,
+        manifest=updated_manifest,
+        commit_url=commit_url,
+    )
+
+
+def parse_s3_uri(s3_uri: str) -> tuple[str, str]:
+    parsed = urlparse(s3_uri)
+    if parsed.scheme != "s3" or not parsed.netloc:
+        raise ValueError(f"Expected s3://bucket/prefix URI, got: {s3_uri!r}")
+    bucket = parsed.netloc
+    prefix = parsed.path.strip("/")
+    return bucket, prefix
+
+
+def _join_s3_key(prefix: str, relative_path: str) -> str:
+    clean_rel = relative_path.lstrip("/")
+    return f"{prefix}/{clean_rel}" if prefix else clean_rel
+
+
+def mirror_to_source_coop(
+    *,
+    snapshot: SnapshotBuildResult,
+    manifest: dict[str, Any],
+    s3_uri: str,
+    hf_repo_id: str,
+    update_latest: bool,
+    endpoint_url: str | None = None,
+    region_name: str | None = None,
+    dry_run: bool = False,
+    s3_client: S3ClientProtocol | None = None,
+) -> tuple[str, ...]:
+    bucket, prefix = parse_s3_uri(s3_uri)
+
+    with tempfile.TemporaryDirectory(prefix="dohmh-sc-stage-") as tmp:
+        stage_dir = Path(tmp)
+        manifest_path = stage_dir / "manifest.json"
+        save_manifest(manifest, manifest_path)
+
+        dataset_card_path = stage_dir / "README.md"
+        dataset_card_path.write_text(
+            render_dataset_card(hf_repo_id=hf_repo_id, manifest=manifest),
+            encoding="utf-8",
+        )
+
+        uploads: list[tuple[Path, str, str]] = [
+            (
+                snapshot.parquet_path,
+                _join_s3_key(
+                    prefix, f"snapshots/record_date={snapshot.record_date}/inspections.parquet"
+                ),
+                "application/vnd.apache.parquet",
+            ),
+            (
+                snapshot.metadata_path,
+                _join_s3_key(prefix, f"snapshots/record_date={snapshot.record_date}/metadata.json"),
+                "application/json",
+            ),
+            (
+                manifest_path,
+                _join_s3_key(prefix, "manifest.json"),
+                "application/json",
+            ),
+            (
+                dataset_card_path,
+                _join_s3_key(prefix, "README.md"),
+                "text/markdown; charset=utf-8",
+            ),
+        ]
+        if update_latest:
+            uploads.append(
+                (
+                    snapshot.parquet_path,
+                    _join_s3_key(prefix, "latest/inspections.parquet"),
+                    "application/vnd.apache.parquet",
+                )
+            )
+
+        uploaded_keys = tuple(key for _, key, _ in uploads)
+        if dry_run:
+            logger.info(
+                "Dry run: would mirror %d objects to s3://%s (%s)",
+                len(uploaded_keys),
+                bucket,
+                ", ".join(uploaded_keys),
+            )
+            return uploaded_keys
+
+        client = s3_client
+        if client is None:
+            try:
+                import boto3
+            except ImportError as exc:
+                raise RuntimeError(
+                    "boto3 is required for Source Cooperative mirroring; "
+                    "install with 'uv sync --extra mirror'"
+                ) from exc
+            client_kwargs: dict[str, Any] = {}
+            if endpoint_url:
+                client_kwargs["endpoint_url"] = endpoint_url
+            if region_name:
+                client_kwargs["region_name"] = region_name
+            client = boto3.client("s3", **client_kwargs)
+
+        for local_file, key, content_type in uploads:
+            client.upload_file(
+                str(local_file),
+                bucket,
+                key,
+                ExtraArgs={"ContentType": content_type},
+            )
+
+    logger.info("Mirrored %d objects to s3://%s", len(uploaded_keys), bucket)
+    return uploaded_keys
+
+
+def stage_local_archive(
+    *,
+    snapshot: SnapshotBuildResult,
+    output_dir: Path,
+    manifest: dict[str, Any],
+    hf_repo_id: str,
+    update_latest: bool,
+) -> Path:
+    """Write manifest.json, README.md, and latest/inspections.parquet into output_dir."""
+    manifest_path = output_dir / "manifest.json"
+    save_manifest(manifest, manifest_path)
+
+    card_path = output_dir / "README.md"
+    card_path.write_text(
+        render_dataset_card(hf_repo_id=hf_repo_id, manifest=manifest),
+        encoding="utf-8",
+    )
+
+    if update_latest:
+        latest_dir = output_dir / "latest"
+        latest_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(snapshot.parquet_path, latest_dir / "inspections.parquet")
+
+    return manifest_path

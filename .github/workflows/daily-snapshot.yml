@@ -1,0 +1,110 @@
+name: Daily Snapshot
+
+on:
+  schedule:
+    - cron: "30 13 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and validate without uploading to Hugging Face or Source Cooperative"
+        type: boolean
+        default: false
+      force:
+        description: "Publish even if record_date already exists in manifest.json"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: daily-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    name: Archive DOHMH Snapshot
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked --no-dev --extra mirror
+
+      - name: Configure AWS credentials for Source Cooperative (OIDC)
+        if: >-
+          vars.SOURCE_COOP_ENABLED == 'true' &&
+          vars.SOURCE_COOP_ROLE_ARN != '' &&
+          inputs.dry_run != true
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.SOURCE_COOP_ROLE_ARN }}
+          aws-region: ${{ vars.SOURCE_COOP_REGION || 'us-west-2' }}
+
+      - name: Run archive CLI
+        env:
+          HF_REPO_ID: ${{ vars.HF_REPO_ID }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          SOURCE_COOP_ENABLED: ${{ vars.SOURCE_COOP_ENABLED }}
+          SOURCE_COOP_S3_URI: ${{ vars.SOURCE_COOP_S3_URI }}
+          SOURCE_COOP_ENDPOINT_URL: ${{ vars.SOURCE_COOP_ENDPOINT_URL }}
+          SOURCE_COOP_REGION: ${{ vars.SOURCE_COOP_REGION }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.SOURCE_COOP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.SOURCE_COOP_SECRET_ACCESS_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          args=(run --output-dir out --json)
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          if [[ "${FORCE}" == "true" ]]; then
+            args+=(--force)
+          fi
+          if [[ "${SOURCE_COOP_ENABLED}" != "true" ]]; then
+            unset SOURCE_COOP_S3_URI
+          fi
+          uv run dohmh-archive "${args[@]}" | tee summary.json
+
+      - name: Write step summary
+        if: always() && hashFiles('summary.json') != ''
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          data = json.loads(Path("summary.json").read_text(encoding="utf-8"))
+          print("### Daily DOHMH Snapshot\n")
+          print("| Field | Value |")
+          print("| --- | --- |")
+          for key in (
+              "record_date",
+              "row_count",
+              "distinct_camis",
+              "parquet_bytes",
+              "should_publish",
+              "decision_reason",
+              "dry_run",
+              "hf_repo_id",
+              "hf_published",
+              "hf_commit_url",
+              "source_coop_s3_uri",
+          ):
+              print(f"| `{key}` | `{data.get(key)}` |")
+          PY

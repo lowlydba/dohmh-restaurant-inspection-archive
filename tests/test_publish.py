@@ -1,0 +1,210 @@
+"""Tests for Hugging Face publishing, Dataset Card YAML, and Source Cooperative S3 mirroring."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from huggingface_hub.errors import EntryNotFoundError
+
+from dohmh_archive.dataset_card import render_dataset_card
+from dohmh_archive.manifest import empty_manifest, update_manifest
+from dohmh_archive.publish import (
+    mirror_to_source_coop,
+    parse_s3_uri,
+    publish_to_huggingface,
+)
+from dohmh_archive.transform import SnapshotBuildResult
+
+
+def _build_local_fake_snapshot(
+    tmp_path: Path, record_date: str, csv_sha: str
+) -> SnapshotBuildResult:
+    snap_dir = tmp_path / "snapshots" / f"record_date={record_date}"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    parquet_path = snap_dir / "inspections.parquet"
+    metadata_path = snap_dir / "metadata.json"
+    parquet_path.write_bytes(b"PAR1fake")
+    metadata = {
+        "record_date": record_date,
+        "row_count": 294754,
+        "distinct_camis": 31526,
+        "source": {
+            "fetched_at": "2026-12-04T14:00:00Z",
+            "csv_sha256": csv_sha,
+            "csv_bytes": 1000,
+            "view_metadata": {"rowsUpdatedAt": 1796425985},
+        },
+    }
+    metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+    return SnapshotBuildResult(
+        record_date=record_date,
+        parquet_path=parquet_path,
+        metadata_path=metadata_path,
+        parquet_sha256="pqsha",
+        parquet_bytes=8,
+        csv_sha256=csv_sha,
+        csv_bytes=1000,
+        row_count=294754,
+        distinct_camis=31526,
+        metadata=metadata,
+    )
+
+
+def test_dataset_card_yaml_exposes_only_latest_parquet(tmp_path: Path) -> None:
+    snap = _build_local_fake_snapshot(tmp_path, "2026-12-04", "csv-1")
+    manifest = update_manifest(empty_manifest(), snap)
+
+    card = render_dataset_card(
+        hf_repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+        manifest=manifest,
+    )
+
+    parts = card.split("---\n")
+    frontmatter = yaml.safe_load(parts[1])
+    assert frontmatter["license"] == "other"
+    assert frontmatter["license_name"] == "nyc-open-data-terms-of-use"
+    assert (
+        frontmatter["license_link"]
+        == "https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje"
+    )
+    assert frontmatter["configs"] == [
+        {
+            "config_name": "default",
+            "data_files": [{"split": "latest", "path": "latest/inspections.parquet"}],
+        }
+    ]
+
+
+@dataclass
+class _FakeCommitInfo:
+    commit_url: str
+
+
+class _FakeHfApi:
+    def __init__(self, existing_manifest: dict[str, Any] | None, tmp_path: Path) -> None:
+        self._existing_manifest = existing_manifest
+        self._tmp_path = tmp_path
+        self.created_repos: list[str] = []
+        self.commits: list[dict[str, Any]] = []
+
+    def create_repo(
+        self,
+        *,
+        repo_id: str,
+        repo_type: str,
+        exist_ok: bool,
+        private: bool,
+    ) -> None:
+        self.created_repos.append(repo_id)
+
+    def hf_hub_download(self, *, repo_id: str, filename: str, repo_type: str) -> str:
+        if self._existing_manifest is None:
+            raise EntryNotFoundError("not found")
+        path = self._tmp_path / "remote_manifest.json"
+        path.write_text(json.dumps(self._existing_manifest), encoding="utf-8")
+        return str(path)
+
+    def create_commit(
+        self,
+        *,
+        repo_id: str,
+        repo_type: str,
+        operations: list[Any],
+        commit_message: str,
+    ) -> _FakeCommitInfo:
+        self.commits.append(
+            {
+                "repo_id": repo_id,
+                "repo_type": repo_type,
+                "paths": [op.path_in_repo for op in operations],
+                "commit_message": commit_message,
+            }
+        )
+        return _FakeCommitInfo(commit_url=f"https://huggingface.co/datasets/{repo_id}/commit/abc")
+
+
+def test_publish_to_huggingface_uploads_expected_files(tmp_path: Path) -> None:
+    snap = _build_local_fake_snapshot(tmp_path, "2026-12-04", "csv-1")
+    fake_api = _FakeHfApi(existing_manifest=None, tmp_path=tmp_path)
+
+    result = publish_to_huggingface(
+        snapshot=snap,
+        repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+        api=fake_api,
+    )
+
+    assert result.published is True
+    assert result.commit_url is not None
+    assert len(fake_api.commits) == 1
+    assert set(fake_api.commits[0]["paths"]) == {
+        "snapshots/record_date=2026-12-04/inspections.parquet",
+        "snapshots/record_date=2026-12-04/metadata.json",
+        "latest/inspections.parquet",
+        "manifest.json",
+        "README.md",
+    }
+
+
+def test_publish_to_huggingface_skips_when_already_archived(tmp_path: Path) -> None:
+    snap = _build_local_fake_snapshot(tmp_path, "2026-12-04", "csv-1")
+    existing = update_manifest(empty_manifest(), snap)
+    fake_api = _FakeHfApi(existing_manifest=existing, tmp_path=tmp_path)
+
+    result = publish_to_huggingface(
+        snapshot=snap,
+        repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+        api=fake_api,
+    )
+
+    assert result.published is False
+    assert fake_api.commits == []
+
+
+class _FakeS3Client:
+    def __init__(self) -> None:
+        self.uploads: list[tuple[str, str, str]] = []
+
+    def upload_file(
+        self,
+        Filename: str,
+        Bucket: str,
+        Key: str,
+        ExtraArgs: dict[str, Any] | None = None,
+    ) -> None:
+        content_type = (ExtraArgs or {}).get("ContentType", "")
+        self.uploads.append((Bucket, Key, content_type))
+
+
+def test_mirror_to_source_coop_uploads_expected_s3_keys(tmp_path: Path) -> None:
+    snap = _build_local_fake_snapshot(tmp_path, "2026-12-04", "csv-1")
+    manifest = update_manifest(empty_manifest(), snap)
+    fake_s3 = _FakeS3Client()
+
+    keys = mirror_to_source_coop(
+        snapshot=snap,
+        manifest=manifest,
+        s3_uri="s3://us-west-2.opendata.source.coop/lowlydba/dohmh-inspections",
+        hf_repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+        update_latest=True,
+        s3_client=fake_s3,
+    )
+
+    assert set(keys) == {
+        "lowlydba/dohmh-inspections/snapshots/record_date=2026-12-04/inspections.parquet",
+        "lowlydba/dohmh-inspections/snapshots/record_date=2026-12-04/metadata.json",
+        "lowlydba/dohmh-inspections/latest/inspections.parquet",
+        "lowlydba/dohmh-inspections/manifest.json",
+        "lowlydba/dohmh-inspections/README.md",
+    }
+    assert len(fake_s3.uploads) == 5
+    assert all(bucket == "us-west-2.opendata.source.coop" for bucket, _, _ in fake_s3.uploads)
+
+
+def test_parse_s3_uri_rejects_invalid_scheme() -> None:
+    with pytest.raises(ValueError, match="s3://bucket/prefix"):
+        parse_s3_uri("https://data.source.coop/lowlydba/dohmh")

@@ -1,0 +1,588 @@
+"""Command-line interface for building, inspecting, and publishing DOHMH snapshots."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import sys
+import tempfile
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+from dohmh_archive import __version__
+from dohmh_archive.fetch import fetch_snapshot, sha256_file
+from dohmh_archive.manifest import (
+    evaluate_publish_decision,
+    load_manifest,
+    update_manifest,
+)
+from dohmh_archive.publish import (
+    mirror_to_source_coop,
+    publish_to_huggingface,
+    stage_local_archive,
+)
+from dohmh_archive.schema import CSV_DOWNLOAD_URL, METADATA_URL
+from dohmh_archive.transform import (
+    DEFAULT_MAX_ROWS,
+    DEFAULT_MIN_DISTINCT_CAMIS,
+    DEFAULT_MIN_ROWS,
+    SnapshotBuildResult,
+    ValidationConfig,
+    ValidationError,
+    build_snapshot,
+)
+
+logger = logging.getLogger("dohmh_archive")
+
+
+def _configure_logging(verbose: bool) -> None:
+    level = logging.DEBUG if verbose else logging.INFO
+    logging.basicConfig(
+        level=level,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        stream=sys.stderr,
+    )
+
+
+def _add_validation_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--min-rows",
+        type=int,
+        default=DEFAULT_MIN_ROWS,
+        help=f"Minimum acceptable row count (default: {DEFAULT_MIN_ROWS}).",
+    )
+    parser.add_argument(
+        "--max-rows",
+        type=int,
+        default=DEFAULT_MAX_ROWS,
+        help=f"Maximum acceptable row count (default: {DEFAULT_MAX_ROWS}).",
+    )
+    parser.add_argument(
+        "--min-distinct-camis",
+        type=int,
+        default=DEFAULT_MIN_DISTINCT_CAMIS,
+        help=f"Minimum distinct camis count (default: {DEFAULT_MIN_DISTINCT_CAMIS}).",
+    )
+    parser.add_argument(
+        "--compression-level",
+        type=int,
+        default=3,
+        help="Zstd compression level for Parquet output (default: 3).",
+    )
+
+
+def _add_source_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--csv-url",
+        default=CSV_DOWNLOAD_URL,
+        help="Override Socrata CSV download URL.",
+    )
+    parser.add_argument(
+        "--metadata-url",
+        default=METADATA_URL,
+        help="Override Socrata view metadata JSON URL.",
+    )
+
+
+def _add_publish_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--hf-repo-id",
+        default=os.environ.get("HF_REPO_ID"),
+        help="Target Hugging Face dataset repository ID (default: HF_REPO_ID env var).",
+    )
+    parser.add_argument(
+        "--hf-token",
+        default=os.environ.get("HF_TOKEN"),
+        help="Hugging Face write token (default: HF_TOKEN env var).",
+    )
+    parser.add_argument(
+        "--source-coop-s3-uri",
+        default=os.environ.get("SOURCE_COOP_S3_URI"),
+        help=(
+            "Optional Source Cooperative S3 destination URI "
+            "(e.g. s3://bucket/prefix; default: SOURCE_COOP_S3_URI env var)."
+        ),
+    )
+    parser.add_argument(
+        "--source-coop-endpoint-url",
+        default=os.environ.get("SOURCE_COOP_ENDPOINT_URL"),
+        help="Optional S3-compatible endpoint URL for Source Cooperative.",
+    )
+    parser.add_argument(
+        "--source-coop-region",
+        default=os.environ.get("SOURCE_COOP_REGION") or os.environ.get("AWS_REGION"),
+        help="Optional AWS region for Source Cooperative S3 uploads.",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and stage locally without uploading to remote hosts.",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Publish even if record_date already exists in manifest.json.",
+    )
+
+
+def _validation_from_args(args: argparse.Namespace) -> ValidationConfig:
+    return ValidationConfig(
+        min_rows=args.min_rows,
+        max_rows=args.max_rows,
+        min_distinct_camis=args.min_distinct_camis,
+    )
+
+
+def _load_snapshot_result(snapshot_dir: Path) -> SnapshotBuildResult:
+    parquet_path = snapshot_dir / "inspections.parquet"
+    metadata_path = snapshot_dir / "metadata.json"
+    if not parquet_path.exists():
+        raise FileNotFoundError(f"Missing Parquet file: {parquet_path}")
+    if not metadata_path.exists():
+        raise FileNotFoundError(f"Missing metadata file: {metadata_path}")
+
+    metadata: dict[str, Any] = json.loads(metadata_path.read_text(encoding="utf-8"))
+    parquet_sha256, parquet_bytes = sha256_file(parquet_path)
+    source = metadata.get("source", {})
+    return SnapshotBuildResult(
+        record_date=str(metadata["record_date"]),
+        parquet_path=parquet_path,
+        metadata_path=metadata_path,
+        parquet_sha256=parquet_sha256,
+        parquet_bytes=parquet_bytes,
+        csv_sha256=str(source.get("csv_sha256", "")),
+        csv_bytes=int(source.get("csv_bytes", 0)),
+        row_count=int(metadata["row_count"]),
+        distinct_camis=int(metadata["distinct_camis"]),
+        metadata=metadata,
+    )
+
+
+def _emit_output(payload: dict[str, Any], *, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(payload, indent=2))
+        return
+    for key, value in payload.items():
+        print(f"{key}: {value}")
+
+
+def _cmd_fetch(args: argparse.Namespace) -> int:
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    result = fetch_snapshot(
+        output_dir,
+        csv_url=args.csv_url,
+        metadata_url=args.metadata_url,
+    )
+    meta_file = output_dir / "source-metadata.json"
+    meta_file.write_text(json.dumps(result.source_metadata, indent=2) + "\n", encoding="utf-8")
+
+    _emit_output(
+        {
+            "csv_path": str(result.csv_path),
+            "metadata_path": str(meta_file),
+            "csv_bytes": result.csv_bytes,
+            "csv_sha256": result.csv_sha256,
+            "fetched_at": result.fetched_at,
+            "rows_updated_at": result.source_metadata.get("rowsUpdatedAt"),
+        },
+        as_json=args.json,
+    )
+    return 0
+
+
+def _build_from_csv_or_fetch(
+    *,
+    csv_arg: str | None,
+    output_dir: Path,
+    csv_url: str,
+    metadata_url: str,
+    validation: ValidationConfig,
+    compression_level: int,
+    keep_csv: bool,
+) -> SnapshotBuildResult:
+    if csv_arg is not None:
+        csv_path = Path(csv_arg)
+        return build_snapshot(
+            csv_path,
+            output_dir,
+            csv_url=csv_url,
+            metadata_url=metadata_url,
+            validation=validation,
+            compression_level=compression_level,
+        )
+
+    if keep_csv:
+        download = fetch_snapshot(output_dir / "raw", csv_url=csv_url, metadata_url=metadata_url)
+        return build_snapshot(
+            download.csv_path,
+            output_dir,
+            csv_sha256=download.csv_sha256,
+            csv_bytes=download.csv_bytes,
+            fetched_at=download.fetched_at,
+            source_metadata=download.source_metadata,
+            csv_url=download.csv_url,
+            metadata_url=download.metadata_url,
+            validation=validation,
+            compression_level=compression_level,
+        )
+
+    with tempfile.TemporaryDirectory(prefix="dohmh-fetch-") as tmp:
+        download = fetch_snapshot(Path(tmp), csv_url=csv_url, metadata_url=metadata_url)
+        return build_snapshot(
+            download.csv_path,
+            output_dir,
+            csv_sha256=download.csv_sha256,
+            csv_bytes=download.csv_bytes,
+            fetched_at=download.fetched_at,
+            source_metadata=download.source_metadata,
+            csv_url=download.csv_url,
+            metadata_url=download.metadata_url,
+            validation=validation,
+            compression_level=compression_level,
+        )
+
+
+def _cmd_snapshot(args: argparse.Namespace) -> int:
+    output_dir = Path(args.output_dir)
+    snapshot = _build_from_csv_or_fetch(
+        csv_arg=args.csv,
+        output_dir=output_dir,
+        csv_url=args.csv_url,
+        metadata_url=args.metadata_url,
+        validation=_validation_from_args(args),
+        compression_level=args.compression_level,
+        keep_csv=args.keep_csv,
+    )
+
+    local_manifest_path = output_dir / "manifest.json"
+    current_manifest = load_manifest(local_manifest_path)
+    decision = evaluate_publish_decision(
+        current_manifest,
+        record_date=snapshot.record_date,
+        csv_sha256=snapshot.csv_sha256,
+        force=args.force,
+    )
+    if decision.should_publish:
+        updated_manifest = update_manifest(current_manifest, snapshot)
+        stage_local_archive(
+            snapshot=snapshot,
+            output_dir=output_dir,
+            manifest=updated_manifest,
+            hf_repo_id=args.hf_repo_id or "lowlydba/dohmh-restaurant-inspection-archive",
+            update_latest=decision.update_latest,
+        )
+
+    _emit_output(
+        {
+            "record_date": snapshot.record_date,
+            "row_count": snapshot.row_count,
+            "distinct_camis": snapshot.distinct_camis,
+            "parquet_path": str(snapshot.parquet_path),
+            "parquet_bytes": snapshot.parquet_bytes,
+            "parquet_sha256": snapshot.parquet_sha256,
+            "metadata_path": str(snapshot.metadata_path),
+            "manifest_updated": decision.should_publish,
+            "decision_reason": decision.reason,
+        },
+        as_json=args.json,
+    )
+    return 0
+
+
+def _publish_snapshot(
+    snapshot: SnapshotBuildResult,
+    *,
+    output_dir: Path | None,
+    hf_repo_id: str | None,
+    hf_token: str | None,
+    source_coop_s3_uri: str | None,
+    source_coop_endpoint_url: str | None,
+    source_coop_region: str | None,
+    dry_run: bool,
+    force: bool,
+) -> dict[str, Any]:
+    if not hf_repo_id and not dry_run:
+        raise ValueError(
+            "A Hugging Face dataset repo ID is required (--hf-repo-id or HF_REPO_ID) "
+            "unless --dry-run is set."
+        )
+
+    effective_hf_repo = hf_repo_id or "lowlydba/dohmh-restaurant-inspection-archive"
+    hf_published = False
+    commit_url: str | None = None
+    mirrored_keys: tuple[str, ...] = ()
+
+    if hf_repo_id:
+        hf_result = publish_to_huggingface(
+            snapshot=snapshot,
+            repo_id=hf_repo_id,
+            token=hf_token,
+            force=force,
+            dry_run=dry_run,
+        )
+        hf_published = hf_result.published
+        commit_url = hf_result.commit_url
+        decision = hf_result.decision
+        manifest = hf_result.manifest
+    else:
+        local_manifest = (
+            load_manifest(output_dir / "manifest.json") if output_dir is not None else None
+        )
+        base_manifest = local_manifest or load_manifest(
+            snapshot.parquet_path.parent.parent.parent / "manifest.json"
+        )
+        decision = evaluate_publish_decision(
+            base_manifest,
+            record_date=snapshot.record_date,
+            csv_sha256=snapshot.csv_sha256,
+            force=force,
+        )
+        manifest = (
+            update_manifest(base_manifest, snapshot) if decision.should_publish else base_manifest
+        )
+
+    if output_dir is not None and decision.should_publish:
+        stage_local_archive(
+            snapshot=snapshot,
+            output_dir=output_dir,
+            manifest=manifest,
+            hf_repo_id=effective_hf_repo,
+            update_latest=decision.update_latest,
+        )
+
+    if source_coop_s3_uri and decision.should_publish:
+        mirrored_keys = mirror_to_source_coop(
+            snapshot=snapshot,
+            manifest=manifest,
+            s3_uri=source_coop_s3_uri,
+            hf_repo_id=effective_hf_repo,
+            update_latest=decision.update_latest,
+            endpoint_url=source_coop_endpoint_url,
+            region_name=source_coop_region,
+            dry_run=dry_run,
+        )
+
+    return {
+        "record_date": snapshot.record_date,
+        "row_count": snapshot.row_count,
+        "distinct_camis": snapshot.distinct_camis,
+        "parquet_path": str(snapshot.parquet_path),
+        "parquet_bytes": snapshot.parquet_bytes,
+        "parquet_sha256": snapshot.parquet_sha256,
+        "should_publish": decision.should_publish,
+        "decision_reason": decision.reason,
+        "dry_run": dry_run,
+        "hf_repo_id": hf_repo_id,
+        "hf_published": hf_published,
+        "hf_commit_url": commit_url,
+        "source_coop_s3_uri": source_coop_s3_uri,
+        "source_coop_mirrored_keys": list(mirrored_keys),
+    }
+
+
+def _cmd_publish(args: argparse.Namespace) -> int:
+    snapshot_dir = Path(args.snapshot_dir)
+    snapshot = _load_snapshot_result(snapshot_dir)
+    summary = _publish_snapshot(
+        snapshot,
+        output_dir=None,
+        hf_repo_id=args.hf_repo_id,
+        hf_token=args.hf_token,
+        source_coop_s3_uri=args.source_coop_s3_uri,
+        source_coop_endpoint_url=args.source_coop_endpoint_url,
+        source_coop_region=args.source_coop_region,
+        dry_run=args.dry_run,
+        force=args.force,
+    )
+    _emit_output(summary, as_json=args.json)
+    return 0
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    output_dir = Path(args.output_dir)
+    snapshot = _build_from_csv_or_fetch(
+        csv_arg=args.csv,
+        output_dir=output_dir,
+        csv_url=args.csv_url,
+        metadata_url=args.metadata_url,
+        validation=_validation_from_args(args),
+        compression_level=args.compression_level,
+        keep_csv=args.keep_csv,
+    )
+    summary = _publish_snapshot(
+        snapshot,
+        output_dir=output_dir,
+        hf_repo_id=args.hf_repo_id,
+        hf_token=args.hf_token,
+        source_coop_s3_uri=args.source_coop_s3_uri,
+        source_coop_endpoint_url=args.source_coop_endpoint_url,
+        source_coop_region=args.source_coop_region,
+        dry_run=args.dry_run,
+        force=args.force,
+    )
+    _emit_output(summary, as_json=args.json)
+    return 0
+
+
+def _cmd_inspect(args: argparse.Namespace) -> int:
+    import pyarrow.parquet as pq
+
+    target = Path(args.path)
+    if target.is_dir():
+        meta_path = target / "metadata.json"
+        if meta_path.exists():
+            metadata: dict[str, Any] = json.loads(meta_path.read_text(encoding="utf-8"))
+            _emit_output(
+                {
+                    "record_date": metadata.get("record_date"),
+                    "row_count": metadata.get("row_count"),
+                    "distinct_camis": metadata.get("distinct_camis"),
+                    "uninspected_sentinel_rows": metadata.get("uninspected_sentinel_rows"),
+                    "zero_coordinate_rows": metadata.get("zero_coordinate_rows"),
+                    "min_inspection_date": metadata.get("min_inspection_date"),
+                    "max_inspection_date": metadata.get("max_inspection_date"),
+                    "parquet_bytes": metadata.get("parquet", {}).get("bytes"),
+                    "parquet_sha256": metadata.get("parquet", {}).get("sha256"),
+                },
+                as_json=args.json,
+            )
+            return 0
+        target = target / "inspections.parquet"
+
+    pf = pq.ParquetFile(target)
+    schema = pf.schema_arrow
+    _emit_output(
+        {
+            "path": str(target),
+            "row_count": pf.metadata.num_rows,
+            "row_groups": pf.metadata.num_row_groups,
+            "column_count": len(schema.names),
+            "columns": [f"{field.name}:{field.type}" for field in schema],
+        },
+        as_json=args.json,
+    )
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="dohmh-archive",
+        description="Build, validate, inspect, and publish NYC DOHMH inspection Parquet archives.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("-v", "--verbose", action="store_true", help="Enable debug logging.")
+
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    run_parser = subparsers.add_parser(
+        "run",
+        help="Fetch, validate, convert to Parquet, and publish to configured targets.",
+    )
+    run_parser.add_argument(
+        "--output-dir",
+        default="out",
+        help="Directory for staged snapshot artifacts (default: out).",
+    )
+    run_parser.add_argument(
+        "--csv",
+        default=None,
+        help="Use an existing local CSV instead of downloading from NYC Open Data.",
+    )
+    run_parser.add_argument(
+        "--keep-csv",
+        action="store_true",
+        help="Keep the downloaded raw CSV under <output-dir>/raw/.",
+    )
+    run_parser.add_argument("--json", action="store_true", help="Output result summary as JSON.")
+    _add_source_args(run_parser)
+    _add_validation_args(run_parser)
+    _add_publish_args(run_parser)
+    run_parser.set_defaults(handler=_cmd_run)
+
+    fetch_parser = subparsers.add_parser(
+        "fetch",
+        help="Download the latest raw CSV and Socrata view metadata locally.",
+    )
+    fetch_parser.add_argument(
+        "--output-dir",
+        default="data",
+        help="Directory to write source.csv and source-metadata.json (default: data).",
+    )
+    fetch_parser.add_argument("--json", action="store_true", help="Output summary as JSON.")
+    _add_source_args(fetch_parser)
+    fetch_parser.set_defaults(handler=_cmd_fetch)
+
+    snapshot_parser = subparsers.add_parser(
+        "snapshot",
+        help="Validate and convert a local or live CSV into a staged Parquet snapshot.",
+    )
+    snapshot_parser.add_argument(
+        "--output-dir",
+        default="out",
+        help="Directory for staged snapshot artifacts (default: out).",
+    )
+    snapshot_parser.add_argument(
+        "--csv",
+        default=None,
+        help="Use an existing local CSV instead of downloading from NYC Open Data.",
+    )
+    snapshot_parser.add_argument(
+        "--keep-csv",
+        action="store_true",
+        help="Keep the downloaded raw CSV under <output-dir>/raw/.",
+    )
+    snapshot_parser.add_argument(
+        "--hf-repo-id",
+        default=os.environ.get("HF_REPO_ID"),
+        help="Dataset repo ID referenced in generated README.md query examples.",
+    )
+    snapshot_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing record_date entry in local manifest.json.",
+    )
+    snapshot_parser.add_argument("--json", action="store_true", help="Output summary as JSON.")
+    _add_source_args(snapshot_parser)
+    _add_validation_args(snapshot_parser)
+    snapshot_parser.set_defaults(handler=_cmd_snapshot)
+
+    publish_parser = subparsers.add_parser(
+        "publish",
+        help="Publish a previously built snapshot directory to Hugging Face and/or S3 mirror.",
+    )
+    publish_parser.add_argument(
+        "snapshot_dir",
+        help="Path to a snapshot directory containing inspections.parquet and metadata.json.",
+    )
+    publish_parser.add_argument("--json", action="store_true", help="Output summary as JSON.")
+    _add_publish_args(publish_parser)
+    publish_parser.set_defaults(handler=_cmd_publish)
+
+    inspect_parser = subparsers.add_parser(
+        "inspect",
+        help="Inspect a local snapshot directory or Parquet file.",
+    )
+    inspect_parser.add_argument("path", help="Snapshot directory or Parquet file path.")
+    inspect_parser.add_argument("--json", action="store_true", help="Output summary as JSON.")
+    inspect_parser.set_defaults(handler=_cmd_inspect)
+
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    _configure_logging(args.verbose)
+    try:
+        return int(args.handler(args))
+    except (ValidationError, FileNotFoundError, ValueError) as exc:
+        logger.error("%s", exc)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
