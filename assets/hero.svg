@@ -1,66 +1,140 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" width="1200" height="260" role="img" aria-labelledby="title desc">
-  <title id="title">dohmh-restaurant-inspection-archive</title>
-  <desc id="desc">Immutable daily Parquet snapshots of NYC Open Data dataset 43nn-pn8j.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 210" width="1200" height="210" role="img" aria-labelledby="title desc">
+  <title id="title">NYC DOHMH Restaurant Inspection Archive</title>
+  <desc id="desc">Daily versioned Parquet snapshots of NYC Open Data dataset 43nn-pn8j with neighborhood grade history.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0d1117"/>
-      <stop offset="1" stop-color="#161b22"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#4493f8"/>
-      <stop offset="1" stop-color="#3fb950"/>
-    </linearGradient>
+    <clipPath id="card-clip">
+      <rect width="1200" height="210" rx="12"/>
+    </clipPath>
+    <clipPath id="placard-clip">
+      <rect x="36" y="34" width="108" height="142" rx="7"/>
+    </clipPath>
+    <clipPath id="map-clip">
+      <rect x="816" y="34" width="348" height="142" rx="8"/>
+    </clipPath>
   </defs>
 
-  <rect width="1200" height="260" rx="16" fill="url(#bg)"/>
-  <rect x="0.5" y="0.5" width="1199" height="259" rx="16" fill="none" stroke="#30363d"/>
+  <!-- archival paper card with NYC civic blue header rule -->
+  <g clip-path="url(#card-clip)">
+    <rect width="1200" height="210" fill="#F8F6F1"/>
+    <rect width="1200" height="8" fill="#0057B8"/>
+  </g>
+  <rect x="0.75" y="0.75" width="1198.5" height="208.5" rx="12" fill="none" stroke="#D6D1C4" stroke-width="1.5"/>
 
-  <!-- stacked dated Parquet snapshots -->
-  <g transform="translate(856 34)">
-    <rect x="52" y="0" width="236" height="148" rx="10" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
-    <rect x="26" y="22" width="236" height="148" rx="10" fill="#0d1117" stroke="#484f58" stroke-width="1.5"/>
-    <rect x="0" y="44" width="236" height="148" rx="10" fill="#0d1117" stroke="url(#accent)" stroke-width="2"/>
+  <!-- NYC DOHMH window grade placard -->
+  <g clip-path="url(#placard-clip)">
+    <rect x="36" y="34" width="108" height="142" fill="#FFFFFF"/>
+    <rect x="36" y="34" width="108" height="26" fill="#0057B8"/>
+    <text x="90" y="51" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#FFFFFF" letter-spacing="1.6">NYC HEALTH</text>
+    <text x="90" y="138" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="78" font-weight="900" fill="#0057B8">A</text>
+    <line x1="48" y1="152" x2="132" y2="152" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="90" y="167" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#475569">43nn-pn8j</text>
+  </g>
+  <rect x="36" y="34" width="108" height="142" rx="7" fill="none" stroke="#0057B8" stroke-width="2"/>
 
-    <!-- snapshot header -->
-    <text x="16" y="67" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#8b949e">record_date=YYYY-MM-DD</text>
-    <line x1="16" y1="77" x2="220" y2="77" stroke="#21262d" stroke-width="1"/>
+  <!-- editorial title and subtitle -->
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="176" y="56" font-size="11.5" font-weight="700" fill="#0057B8" letter-spacing="1.8">NYC OPEN DATA ARCHIVE  &#183;  DOHMH</text>
+    <text x="176" y="98" font-size="34" font-weight="800" fill="#0F172A" letter-spacing="-0.5">Restaurant Inspection Archive</text>
+    <text x="176" y="126" font-size="16" fill="#475569">Daily versioned Parquet snapshots of NYC restaurant inspections</text>
+  </g>
 
-    <!-- NYC DOHMH grade placard -->
-    <rect x="16" y="90" width="66" height="86" rx="6" fill="#1f6feb"/>
-    <text x="49" y="148" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="48" font-weight="800" fill="#ffffff">A</text>
-    <text x="49" y="167" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="9" font-weight="600" fill="#cae8ff" letter-spacing="1.5">GRADE</text>
+  <!-- daily snapshot timeline -->
+  <g>
+    <line x1="184" y1="156" x2="656" y2="156" stroke="#CBD5E1" stroke-width="2"/>
+    <line x1="496" y1="156" x2="656" y2="156" stroke="#0057B8" stroke-width="2"/>
 
-    <!-- columnar Parquet stripes -->
-    <g stroke-linecap="round">
-      <line x1="100" y1="100" x2="188" y2="100" stroke="#4493f8" stroke-width="6"/>
-      <line x1="100" y1="118" x2="216" y2="118" stroke="#8b949e" stroke-width="3"/>
-      <line x1="100" y1="132" x2="198" y2="132" stroke="#8b949e" stroke-width="3"/>
-      <line x1="100" y1="146" x2="208" y2="146" stroke="#8b949e" stroke-width="3"/>
+    <circle cx="184" cy="156" r="4.5" fill="#F8F6F1" stroke="#64748B" stroke-width="2"/>
+    <circle cx="340" cy="156" r="4.5" fill="#F8F6F1" stroke="#64748B" stroke-width="2"/>
+    <circle cx="496" cy="156" r="4.5" fill="#F8F6F1" stroke="#0057B8" stroke-width="2"/>
+    <circle cx="656" cy="156" r="9" fill="#0057B8" fill-opacity="0.16"/>
+    <circle cx="656" cy="156" r="5" fill="#0057B8"/>
+
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#64748B">
+      <text x="176" y="177">t-3</text>
+      <text x="331" y="177">t-2</text>
+      <text x="487" y="177">t-1</text>
+      <text x="646" y="177" fill="#0057B8" font-weight="700">latest.parquet</text>
+    </g>
+  </g>
+
+  <!-- stylized Manhattan street grid and neighborhood grade map -->
+  <g clip-path="url(#map-clip)">
+    <rect x="816" y="34" width="348" height="142" fill="#FFFFFF"/>
+
+    <!-- subtle river edges -->
+    <polygon points="816,34 868,34 832,176 816,176" fill="#EBF4FF"/>
+    <polygon points="1134,34 1164,34 1164,176 1106,176" fill="#EBF4FF"/>
+
+    <!-- Manhattan 29-degree tilted street grid -->
+    <g transform="rotate(29 990 105)" stroke="#E2E8F0" stroke-width="1.2">
+      <!-- avenues -->
+      <line x1="870" y1="-80" x2="870" y2="290"/>
+      <line x1="902" y1="-80" x2="902" y2="290"/>
+      <line x1="934" y1="-80" x2="934" y2="290"/>
+      <line x1="966" y1="-80" x2="966" y2="290" stroke="#CBD5E1" stroke-width="1.8"/>
+      <line x1="998" y1="-80" x2="998" y2="290"/>
+      <line x1="1030" y1="-80" x2="1030" y2="290"/>
+      <line x1="1062" y1="-80" x2="1062" y2="290"/>
+      <line x1="1094" y1="-80" x2="1094" y2="290"/>
+      <!-- cross streets -->
+      <line x1="760" y1="20" x2="1220" y2="20"/>
+      <line x1="760" y1="42" x2="1220" y2="42"/>
+      <line x1="760" y1="64" x2="1220" y2="64"/>
+      <line x1="760" y1="86" x2="1220" y2="86" stroke="#CBD5E1" stroke-width="1.8"/>
+      <line x1="760" y1="108" x2="1220" y2="108"/>
+      <line x1="760" y1="130" x2="1220" y2="130"/>
+      <line x1="760" y1="152" x2="1220" y2="152"/>
+      <line x1="760" y1="174" x2="1220" y2="174"/>
+      <line x1="760" y1="196" x2="1220" y2="196"/>
     </g>
 
-    <!-- compact grade & format pills -->
-    <rect x="98" y="158" width="22" height="18" rx="4" fill="#1f6feb" fill-opacity="0.2" stroke="#4493f8" stroke-width="1"/>
-    <text x="109" y="171" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="700" fill="#4493f8">A</text>
-    <rect x="126" y="158" width="22" height="18" rx="4" fill="#3fb950" fill-opacity="0.2" stroke="#3fb950" stroke-width="1"/>
-    <text x="137" y="171" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="700" fill="#3fb950">B</text>
-    <rect x="154" y="158" width="22" height="18" rx="4" fill="#d29922" fill-opacity="0.2" stroke="#d29922" stroke-width="1"/>
-    <text x="165" y="171" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="700" fill="#d29922">C</text>
-    <text x="218" y="171" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10" fill="#8b949e">.parquet</text>
-  </g>
+    <!-- Grade A establishments -->
+    <g fill="#0057B8">
+      <circle cx="888" cy="76" r="4.5"/>
+      <circle cx="916" cy="92" r="4.5"/>
+      <circle cx="944" cy="64" r="4.5"/>
+      <circle cx="974" cy="84" r="4.5"/>
+      <circle cx="1012" cy="70" r="4.5"/>
+      <circle cx="1044" cy="96" r="4.5"/>
+      <circle cx="1080" cy="74" r="4.5"/>
+      <circle cx="902" cy="126" r="4.5"/>
+      <circle cx="958" cy="116" r="4.5"/>
+      <circle cx="1028" cy="124" r="4.5"/>
+      <circle cx="1096" cy="110" r="4.5"/>
+    </g>
 
-  <!-- title and subtitle -->
-  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">
-    <text x="56" y="96" font-size="34" font-weight="700" fill="#e6edf3">dohmh-restaurant-inspection-archive</text>
-    <text x="56" y="138" font-size="19" fill="#8b949e">Immutable daily Parquet snapshots of NYC Open Data 43nn-pn8j.</text>
-  </g>
+    <!-- Grade B establishments -->
+    <g fill="#00875A">
+      <circle cx="932" cy="108" r="4.5"/>
+      <circle cx="994" cy="102" r="4.5"/>
+      <circle cx="1064" cy="120" r="4.5"/>
+      <circle cx="876" cy="114" r="4.5"/>
+    </g>
 
-  <!-- metadata token strip -->
-  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14">
-    <text x="56" y="184" fill="#4493f8">snapshots/record_date=*</text>
-    <text x="282" y="184" fill="#3fb950">parquet + zstd</text>
-    <text x="434" y="184" fill="#d29922">hf://datasets</text>
-    <text x="580" y="184" fill="#8b949e">27 columns</text>
-  </g>
+    <!-- Grade C establishments -->
+    <g fill="#D97706">
+      <circle cx="984" cy="58" r="4.5"/>
+      <circle cx="1048" cy="66" r="4.5"/>
+    </g>
 
-  <rect x="56" y="208" width="210" height="4" rx="2" fill="url(#accent)"/>
+    <!-- dropped / closed establishments -->
+    <g fill="#FFFFFF" stroke="#64748B" stroke-width="1.8" stroke-dasharray="2.5 2">
+      <circle cx="924" cy="142" r="4.5"/>
+      <circle cx="1014" cy="136" r="4.5"/>
+    </g>
+
+    <!-- map legend pill -->
+    <rect x="960" y="148" width="196" height="22" rx="5" fill="#FFFFFF" fill-opacity="0.94" stroke="#E2E8F0" stroke-width="1"/>
+    <g font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#334155">
+      <circle cx="973" cy="159" r="3.5" fill="#0057B8"/>
+      <text x="981" y="162.5">A</text>
+      <circle cx="1003" cy="159" r="3.5" fill="#00875A"/>
+      <text x="1011" y="162.5">B</text>
+      <circle cx="1033" cy="159" r="3.5" fill="#D97706"/>
+      <text x="1041" y="162.5">C</text>
+      <circle cx="1067" cy="159" r="3.5" fill="#FFFFFF" stroke="#64748B" stroke-width="1.5" stroke-dasharray="2 1.5"/>
+      <text x="1076" y="162.5" fill="#64748B">dropped</text>
+    </g>
+  </g>
+  <rect x="816" y="34" width="348" height="142" rx="8" fill="none" stroke="#CBD5E1" stroke-width="1.2"/>
 </svg>
