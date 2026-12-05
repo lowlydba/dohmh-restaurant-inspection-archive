@@ -192,6 +192,40 @@ def test_publish_to_huggingface_uploads_expected_files(tmp_path: Path) -> None:
     }
 
 
+def test_publish_to_huggingface_refuses_latest_update_when_forbidden(tmp_path: Path) -> None:
+    snap = _build_local_fake_snapshot(tmp_path, "2026-12-04", "csv-1")
+    fake_api = _FakeHfApi(existing_manifest=None, tmp_path=tmp_path)
+
+    with pytest.raises(ValueError, match="not older than the archived latest"):
+        publish_to_huggingface(
+            snapshot=snap,
+            repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+            api=fake_api,
+            allow_update_latest=False,
+        )
+    assert fake_api.commits == []
+
+
+def test_publish_to_huggingface_backfills_older_snapshot_without_touching_latest(
+    tmp_path: Path,
+) -> None:
+    newer = _build_local_fake_snapshot(tmp_path / "new", "2026-12-04", "csv-new")
+    older = _build_local_fake_snapshot(tmp_path / "old", "2020-01-01", "csv-old")
+    existing = update_manifest(empty_manifest(), newer)
+    fake_api = _FakeHfApi(existing_manifest=existing, tmp_path=tmp_path)
+
+    result = publish_to_huggingface(
+        snapshot=older,
+        repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+        api=fake_api,
+        allow_update_latest=False,
+    )
+
+    assert result.published is True
+    assert "latest/inspections.parquet" not in fake_api.commits[0]["paths"]
+    assert result.manifest["latest_record_date"] == "2026-12-04"
+
+
 def test_publish_to_huggingface_creates_missing_repo(tmp_path: Path) -> None:
     snap = _build_local_fake_snapshot(tmp_path, "2026-12-04", "csv-1")
     fake_api = _FakeHfApi(existing_manifest=None, tmp_path=tmp_path, head_sha=None)

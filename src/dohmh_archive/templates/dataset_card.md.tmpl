@@ -23,6 +23,14 @@ Daily Parquet snapshots of NYC Open Data dataset [${dataset_id}](https://data.ci
 
 NYC Open Data overwrites this dataset in place each day and drops closed or inactive establishments over time. This repository stores immutable daily Parquet files so historical inspection records and restaurant lifecycles stay queryable.
 
+## Data provenance
+
+NYC Open Data is the primary source. Snapshots dated from 2026-12-04 onward are pulled directly from NYC Open Data by the daily pipeline.
+
+Earlier snapshots are a one-time backfill from third-party Internet Archive Wayback Machine captures of the same dataset. They were not obtained from NYC directly, and captures may be incomplete or use older 18-column or 26-column schemas that were mapped onto the canonical schema.
+
+To tell the two apart and cross-validate, check a snapshot's `metadata.json`: `source.csv_url` points at `data.cityofnewyork.us` for direct pulls and at `web.archive.org` for Wayback captures. `source.csv_sha256` and `source.csv_bytes` give the SHA-256 and size of the raw CSV that was converted (`manifest.json` repeats them as `csv_sha256` and `csv_bytes`), so you can hash your own copy of the same capture and compare. `parquet.sha256` covers the published Parquet file. The [Wayback Machine captures](https://lowlydba.github.io/dohmh-restaurant-inspection-archive/reference/wayback-captures.html) page lists every backfilled capture with its record date, direct Wayback link, and SHA-256.
+
 ## Archive status
 
 - Latest `record_date`: `${latest_date}`

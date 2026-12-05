@@ -33,6 +33,12 @@ logger = logging.getLogger(__name__)
 
 
 class HfApiProtocol(Protocol):
+    """Subset of ``huggingface_hub.HfApi`` used by the publish functions.
+
+    Pass any object with these methods, such as a fake, as the ``api`` argument
+    to avoid contacting the Hub.
+    """
+
     def create_repo(
         self,
         *,
@@ -70,6 +76,12 @@ class HfApiProtocol(Protocol):
 
 
 class S3ClientProtocol(Protocol):
+    """Subset of a ``boto3`` S3 client used by the mirror functions.
+
+    Pass any object with these methods, such as a fake, as the ``s3_client``
+    argument to avoid contacting S3.
+    """
+
     def get_object(
         self,
         *,
@@ -88,7 +100,19 @@ class S3ClientProtocol(Protocol):
 
 @dataclass(frozen=True)
 class PublishResult:
-    """Result returned after evaluating and publishing a snapshot to Hugging Face."""
+    """Result returned after evaluating and publishing a snapshot to Hugging Face.
+
+    Attributes:
+        published: Whether a commit was made.
+        decision: The publish decision that was applied.
+        manifest: Manifest after this call. It is the updated manifest after a
+            successful publish and on a dry run that would publish, and the
+            original remote manifest when the publish is skipped.
+        commit_url: URL of the Hub commit, if one was created.
+        head_sha: Hub repo HEAD SHA read before publishing, or the new commit
+            SHA after a successful publish.
+        mirrored_keys: S3 object keys uploaded by the mirror step.
+    """
 
     published: bool
     decision: PublishDecision
@@ -99,7 +123,18 @@ class PublishResult:
 
 
 def fetch_hf_head_sha(api: HfApiProtocol, repo_id: str) -> str | None:
-    """Return the current HEAD commit SHA of a Hugging Face dataset repo, or None if absent."""
+    """Return the current HEAD commit SHA of a Hugging Face dataset repo, or None if absent.
+
+    Args:
+        api: Hugging Face API client.
+        repo_id: Dataset repo ID, such as ``user/dataset``.
+
+    Returns:
+        The HEAD SHA, or ``None`` if the repo does not exist or reports no SHA.
+
+    Raises:
+        HfHubHTTPError: For HTTP errors other than 404.
+    """
     try:
         info = api.repo_info(repo_id=repo_id, repo_type="dataset")
     except RepositoryNotFoundError:
@@ -118,7 +153,19 @@ def fetch_hf_manifest(
     *,
     revision: str | None = None,
 ) -> dict[str, Any]:
-    """Download manifest.json from Hugging Face if it exists, otherwise return an empty manifest."""
+    """Download manifest.json from Hugging Face if it exists, otherwise return an empty manifest.
+
+    Args:
+        api: Hugging Face API client.
+        repo_id: Dataset repo ID, such as ``user/dataset``.
+        revision: Commit SHA or branch to read from. Defaults to the main branch.
+
+    Returns:
+        The remote manifest, or ``empty_manifest()`` if the repo or file is missing.
+
+    Raises:
+        HfHubHTTPError: For HTTP errors other than 404.
+    """
     logger.info("Checking remote manifest.json on Hugging Face dataset %s", repo_id)
     try:
         local_path = api.hf_hub_download(
@@ -152,7 +199,17 @@ def build_hf_commit_operations(
     dataset_card_path: Path,
     update_latest: bool,
 ) -> list[CommitOperationAdd]:
-    """Build the list of Hugging Face Hub commit operations for a snapshot upload."""
+    """Build the list of Hugging Face Hub commit operations for a snapshot upload.
+
+    Args:
+        snapshot: Built snapshot whose Parquet and metadata files are uploaded.
+        manifest_path: Local ``manifest.json`` to upload.
+        dataset_card_path: Local ``README.md`` Dataset Card to upload.
+        update_latest: Also upload the Parquet file as ``latest/inspections.parquet``.
+
+    Returns:
+        The ``CommitOperationAdd`` entries, in upload order.
+    """
     ops: list[CommitOperationAdd] = [
         CommitOperationAdd(
             path_in_repo=f"snapshots/record_date={snapshot.record_date}/inspections.parquet",
@@ -189,9 +246,38 @@ def publish_to_huggingface(
     force: bool = False,
     dry_run: bool = False,
     ensure_repo: bool = True,
+    allow_update_latest: bool = True,
     api: HfApiProtocol | None = None,
 ) -> PublishResult:
-    """Commit a snapshot, updated manifest.json, and Dataset Card to Hugging Face Hub."""
+    """Commit a snapshot, updated manifest.json, and Dataset Card to Hugging Face Hub.
+
+    The manifest read and the commit are pinned to the Hub repo's HEAD SHA, so a
+    concurrent publish cannot silently overwrite ``manifest.json``. The pin does
+    not apply when the repo has no commits yet (a dry run on a missing repo, or
+    ``ensure_repo=False``).
+
+    Args:
+        snapshot: Built snapshot to publish.
+        repo_id: Dataset repo ID, such as ``user/dataset``.
+        token: Hub token. When unset, ``huggingface_hub`` resolves credentials
+            from the environment.
+        force: Publish even if the snapshot is already archived.
+        dry_run: Evaluate the decision without creating a repo or committing.
+        ensure_repo: Create the dataset repo if it does not exist.
+        allow_update_latest: When False, refuse a snapshot that would become the
+            latest one instead of moving ``latest/`` and the manifest past it. Backfills
+            of older captures pass False.
+        api: Hugging Face API client. Defaults to ``HfApi(token=token)``.
+
+    Returns:
+        A ``PublishResult``. ``published`` is False when the manifest decision
+        declines the snapshot or on a dry run.
+
+    Raises:
+        ValueError: If ``allow_update_latest`` is False and the snapshot is not
+            older than the archived latest.
+        HfHubHTTPError: If a Hub request fails.
+    """
     # Leave token=None when unset so huggingface_hub resolves HF_OIDC_RESOURCE before HF_TOKEN.
     hf_api: HfApiProtocol = api or HfApi(token=token)
 
@@ -216,6 +302,13 @@ def publish_to_huggingface(
             decision=decision,
             manifest=current_manifest,
             head_sha=parent_commit,
+        )
+
+    if not allow_update_latest and decision.update_latest:
+        raise ValueError(
+            f"record_date {snapshot.record_date} is not older than the archived latest "
+            f"({current_manifest.get('latest_record_date')}); refusing to change latest/ metadata "
+            "without updating latest/inspections.parquet"
         )
 
     updated_manifest = update_manifest(current_manifest, snapshot)
@@ -289,7 +382,24 @@ def download_hf_snapshot(
     token: str | None = None,
     api: HfApiProtocol | None = None,
 ) -> SnapshotBuildResult:
-    """Download an accepted dated Parquet and metadata.json from a pinned HF revision."""
+    """Download an accepted dated Parquet and metadata.json from a pinned HF revision.
+
+    Args:
+        repo_id: Dataset repo ID, such as ``user/dataset``.
+        record_date: ``YYYY-MM-DD`` record date of the snapshot to download.
+        destination_dir: Archive root. Files land in
+            ``snapshots/record_date=<date>/`` beneath it.
+        revision: Commit SHA or branch to read from. Defaults to the main branch.
+        token: Hub token. When unset, ``huggingface_hub`` resolves credentials
+            from the environment.
+        api: Hugging Face API client. Defaults to ``HfApi(token=token)``.
+
+    Returns:
+        A ``SnapshotBuildResult`` loaded from the copied files.
+
+    Raises:
+        HfHubHTTPError: If a Hub request fails, including a missing snapshot.
+    """
     hf_api: HfApiProtocol = api or HfApi(token=token)
     logger.info(
         "Downloading accepted snapshot record_date=%s from Hugging Face dataset %s (revision=%s)",
@@ -317,7 +427,25 @@ def download_hf_snapshot(
 
 
 def parse_s3_uri(s3_uri: str) -> tuple[str, str]:
-    """Split an ``s3://bucket/prefix`` URI into ``(bucket, prefix)``."""
+    """Split an ``s3://bucket/prefix`` URI into ``(bucket, prefix)``.
+
+    Args:
+        s3_uri: URI with the ``s3`` scheme and a bucket name.
+
+    Returns:
+        The bucket and the prefix with surrounding slashes removed. The prefix
+        is empty when the URI names only a bucket.
+
+    Raises:
+        ValueError: If the scheme is not ``s3`` or the bucket is missing.
+
+    Examples:
+        >>> from dohmh_archive.publish import parse_s3_uri
+        >>> parse_s3_uri("s3://my-bucket/some/prefix/")
+        ('my-bucket', 'some/prefix')
+        >>> parse_s3_uri("s3://my-bucket")
+        ('my-bucket', '')
+    """
     parsed = urlparse(s3_uri)
     if parsed.scheme != "s3" or not parsed.netloc:
         raise ValueError(f"Expected s3://bucket/prefix URI, got: {s3_uri!r}")
@@ -349,7 +477,19 @@ def fetch_s3_manifest(
     bucket: str,
     prefix: str,
 ) -> dict[str, Any]:
-    """Download manifest.json from an S3 mirror if present, otherwise return an empty manifest."""
+    """Download manifest.json from an S3 mirror if present, otherwise return an empty manifest.
+
+    Args:
+        client: S3 client exposing ``get_object``.
+        bucket: Bucket name.
+        prefix: Key prefix of the mirror. May be empty.
+
+    Returns:
+        The mirror manifest, or ``empty_manifest()`` if the object does not exist.
+
+    Raises:
+        Exception: Any client error other than a missing-object error is re-raised.
+    """
     key = _join_s3_key(prefix, "manifest.json")
     logger.info("Checking remote manifest.json at s3://%s/%s", bucket, key)
     try:
@@ -402,7 +542,30 @@ def mirror_to_source_coop(
     force: bool = False,
     s3_client: S3ClientProtocol | None = None,
 ) -> tuple[str, ...]:
-    """Upload snapshot artifacts, Dataset Card, and manifest.json to an S3 mirror."""
+    """Upload snapshot artifacts, Dataset Card, and manifest.json to an S3 mirror.
+
+    Args:
+        snapshot: Built snapshot to mirror.
+        s3_uri: Mirror location as ``s3://bucket/prefix``.
+        hf_repo_id: Hugging Face dataset repo ID rendered into the Dataset Card.
+        endpoint_url: Custom S3 endpoint, such as Source Cooperative's.
+        region_name: AWS region name.
+        dry_run: Build the upload list and return its keys without uploading.
+        force: Mirror even if the snapshot is already archived.
+        s3_client: S3 client. Built from the environment when omitted.
+
+    Returns:
+        The S3 keys uploaded (or that would be uploaded on a dry run). The tuple
+        is empty when the mirror manifest already holds the record date, or its
+        latest snapshot has the same CSV hash. Those checks are skipped when
+        ``force`` is true, and also on a dry run without ``s3_client``, which
+        never reads the remote manifest. A dry-run key list in that case is not
+        aware of remote state.
+
+    Raises:
+        ValueError: If ``s3_uri`` is not a valid ``s3://`` URI.
+        RuntimeError: If no ``s3_client`` is given and ``boto3`` is not installed.
+    """
     bucket, prefix = parse_s3_uri(s3_uri)
 
     client: S3ClientProtocol | None = s3_client
@@ -516,7 +679,17 @@ def stage_local_archive(
     output_dir: Path,
     hf_repo_id: str,
 ) -> tuple[Path, Path]:
-    """Install dated snapshot files and update output_dir's own manifest, README, and latest/."""
+    """Install dated snapshot files and update output_dir's own manifest, README, and latest/.
+
+    Args:
+        snapshot: Built snapshot to install.
+        output_dir: Archive root that receives the snapshot, ``manifest.json``,
+            ``README.md``, and ``latest/``.
+        hf_repo_id: Hugging Face dataset repo ID rendered into the Dataset Card.
+
+    Returns:
+        A ``(parquet_path, metadata_path)`` tuple of the installed dated snapshot files.
+    """
     snapshot_dir = output_dir / "snapshots" / f"record_date={snapshot.record_date}"
     snapshot_dir.mkdir(parents=True, exist_ok=True)
 

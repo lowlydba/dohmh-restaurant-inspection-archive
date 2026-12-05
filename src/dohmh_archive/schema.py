@@ -45,6 +45,28 @@ CSV_TO_CANONICAL_COLUMNS: tuple[tuple[str, str], ...] = (
 )
 
 REQUIRED_CSV_COLUMNS: tuple[str, ...] = tuple(src for src, _ in CSV_TO_CANONICAL_COLUMNS)
+
+# Header names used by older Socrata exports for the same column.
+LEGACY_COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
+    "Location": ("Location Point", "Location Point1"),
+}
+# Source columns older exports may lack: the 26-column layout has no Location, and the
+# 18-column layout also has no geo columns. Any other omission is rejected.
+_LEGACY_GEO_COLUMNS = (
+    "Latitude",
+    "Longitude",
+    "Community Board",
+    "Council District",
+    "Census Tract",
+    "BIN",
+    "BBL",
+    "NTA",
+)
+LEGACY_ALLOWED_MISSING_COLUMNS: tuple[frozenset[str], ...] = (
+    frozenset(),
+    frozenset({"Location"}),
+    frozenset({*_LEGACY_GEO_COLUMNS, "Location"}),
+)
 CANONICAL_COLUMNS: tuple[str, ...] = tuple(dst for _, dst in CSV_TO_CANONICAL_COLUMNS)
 
 DATE_COLUMNS: frozenset[str] = frozenset({"inspection_date", "grade_date", "record_date"})

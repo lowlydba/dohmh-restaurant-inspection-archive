@@ -27,7 +27,18 @@ USER_AGENT = f"dohmh-restaurant-inspection-archive/{__version__}"
 
 @dataclass(frozen=True)
 class DownloadResult:
-    """Metadata and local file details from a downloaded NYC Open Data snapshot."""
+    """Metadata and local file details from a downloaded NYC Open Data snapshot.
+
+    Attributes:
+        csv_path: Location of the downloaded CSV on disk.
+        csv_sha256: Hex SHA-256 digest of the CSV bytes.
+        csv_bytes: Size of the CSV in bytes.
+        fetched_at: UTC fetch timestamp in ISO 8601 form ending in ``Z``.
+        source_metadata: Selected Socrata view metadata, as returned by
+            ``fetch_source_metadata``.
+        csv_url: URL the CSV was downloaded from.
+        metadata_url: URL the view metadata was downloaded from.
+    """
 
     csv_path: Path
     csv_sha256: str
@@ -73,7 +84,21 @@ def fetch_source_metadata(
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     max_retries: int = DEFAULT_MAX_RETRIES,
 ) -> dict[str, Any]:
-    """Fetch Socrata view metadata JSON and extract key dataset timestamps and counts."""
+    """Fetch Socrata view metadata JSON and extract key dataset timestamps and counts.
+
+    Args:
+        metadata_url: Socrata view metadata endpoint.
+        timeout: Per-request timeout in seconds.
+        max_retries: Maximum request attempts before giving up.
+
+    Returns:
+        A dictionary with ``id``, ``name``, ``attribution``, ``rowsUpdatedAt``,
+        ``viewLastModified``, ``createdAt``, ``publicationDate``, and ``columnCount``.
+
+    Raises:
+        RuntimeError: If every request attempt fails.
+        json.JSONDecodeError: If the response body is not valid JSON.
+    """
     logger.info("Fetching Socrata view metadata from %s", metadata_url)
     with _urlopen_with_retry(metadata_url, timeout=timeout, max_retries=max_retries) as response:
         raw_meta = json.load(response)
@@ -104,7 +129,23 @@ def download_csv(
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     max_retries: int = DEFAULT_MAX_RETRIES,
 ) -> tuple[str, int]:
-    """Stream the NYC Open Data CSV to disk and return its SHA-256 hex digest and byte size."""
+    """Stream the NYC Open Data CSV to disk and return its SHA-256 hex digest and byte size.
+
+    The file is written to a ``.part`` sibling and renamed on success, so a failed
+    download never leaves a truncated file at ``destination``.
+
+    Args:
+        destination: Path to write the CSV to. Parent directories are created.
+        csv_url: URL of the CSV export.
+        timeout: Per-request timeout in seconds.
+        max_retries: Maximum download attempts before giving up.
+
+    Returns:
+        A ``(sha256_hex, byte_count)`` tuple for the downloaded file.
+
+    Raises:
+        RuntimeError: If every download attempt fails, including truncated downloads.
+    """
     destination.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = destination.with_suffix(destination.suffix + ".part")
 
@@ -183,7 +224,27 @@ def download_csv(
 
 
 def sha256_file(path: Path) -> tuple[str, int]:
-    """Compute the SHA-256 hex digest and byte size of a local file."""
+    """Compute the SHA-256 hex digest and byte size of a local file.
+
+    Args:
+        path: File to hash.
+
+    Returns:
+        A ``(sha256_hex, byte_count)`` tuple.
+
+    Raises:
+        FileNotFoundError: If ``path`` does not exist.
+
+    Examples:
+        >>> from dohmh_archive.fetch import sha256_file
+        >>> import tempfile
+        >>> from pathlib import Path
+        >>> with tempfile.TemporaryDirectory() as tmp:
+        ...     path = Path(tmp) / "data.csv"
+        ...     _ = path.write_bytes(b"abc")
+        ...     sha256_file(path)
+        ('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', 3)
+    """
     hasher = hashlib.sha256()
     total_bytes = 0
     with path.open("rb") as fh:
@@ -204,7 +265,21 @@ def fetch_snapshot(
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     max_retries: int = DEFAULT_MAX_RETRIES,
 ) -> DownloadResult:
-    """Download the live DOHMH CSV and Socrata view metadata into ``work_dir``."""
+    """Download the live DOHMH CSV and Socrata view metadata into ``work_dir``.
+
+    Args:
+        work_dir: Existing directory that receives ``source.csv``.
+        csv_url: URL of the CSV export.
+        metadata_url: Socrata view metadata endpoint.
+        timeout: Per-request timeout in seconds.
+        max_retries: Maximum attempts for each download.
+
+    Returns:
+        A ``DownloadResult`` describing the CSV and source metadata.
+
+    Raises:
+        RuntimeError: If the metadata or CSV download fails after all retries.
+    """
     fetched_at = dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     source_metadata = fetch_source_metadata(metadata_url, timeout=timeout, max_retries=max_retries)
     csv_path = work_dir / "source.csv"
