@@ -28,6 +28,7 @@ dev = [
     "ruff>=0.6.0",
     "ty>=1.1.0",
     "types-pyyaml>=6.0.0",
+    "zizmor>=1.0.0",
 ]
 release = [
     "python-semantic-release>=10.0.0",

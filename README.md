@@ -145,6 +145,7 @@ Run the same lint, format, typecheck, and test checks that run in CI:
 uv run ruff check .
 uv run ruff format --check .
 uv run ty check
+uv run zizmor --persona pedantic --offline .
 uv run pytest
 ```
 
@@ -200,7 +201,7 @@ Validation defaults (`--min-rows 200000`, `--max-rows 1000000`, `--min-distinct-
 
 Three workflows live under `.github/workflows/`:
 
-- `ci.yml`: runs Ruff lint and format checks, ty, and pytest across Python 3.11, 3.12, and 3.13 with StepSecurity Harden-Runner enabled, then aggregates job results into one check with [lowlydba/are-we-good](https://github.com/lowlydba/are-we-good).
+- `ci.yml`: runs Ruff lint and format checks, zizmor (pedantic persona), ty, and pytest across Python 3.11, 3.12, and 3.13 with StepSecurity Harden-Runner enabled, then aggregates job results into one check with [lowlydba/are-we-good](https://github.com/lowlydba/are-we-good).
 - `daily-snapshot.yml`: runs daily at 13:30 UTC (and on manual `workflow_dispatch` with `dry_run` and `force` inputs) by calling `uv run dohmh-archive run --output-dir out --json`. Authentication uses Hugging Face Trusted Publishers OIDC (`HF_OIDC_RESOURCE`) with no stored `HF_TOKEN` secret. Source Cooperative OIDC steps stay commented out in the workflow until publisher access is configured.
 - `release.yml`: runs Python Semantic Release on pushes to main using Conventional Commits to tag HEAD and publish a GitHub Release with built wheel and sdist artifacts (no release commits pushed to main).
 
