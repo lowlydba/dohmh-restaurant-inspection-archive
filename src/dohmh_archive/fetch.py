@@ -27,6 +27,8 @@ USER_AGENT = f"dohmh-restaurant-inspection-archive/{__version__}"
 
 @dataclass(frozen=True)
 class DownloadResult:
+    """Metadata and local file details from a downloaded NYC Open Data snapshot."""
+
     csv_path: Path
     csv_sha256: str
     csv_bytes: int
@@ -71,6 +73,7 @@ def fetch_source_metadata(
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     max_retries: int = DEFAULT_MAX_RETRIES,
 ) -> dict[str, Any]:
+    """Fetch Socrata view metadata JSON and extract key dataset timestamps and counts."""
     logger.info("Fetching Socrata view metadata from %s", metadata_url)
     with _urlopen_with_retry(metadata_url, timeout=timeout, max_retries=max_retries) as response:
         raw_meta = json.load(response)
@@ -101,6 +104,7 @@ def download_csv(
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     max_retries: int = DEFAULT_MAX_RETRIES,
 ) -> tuple[str, int]:
+    """Stream the NYC Open Data CSV to disk and return its SHA-256 hex digest and byte size."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = destination.with_suffix(destination.suffix + ".part")
 
@@ -179,6 +183,7 @@ def download_csv(
 
 
 def sha256_file(path: Path) -> tuple[str, int]:
+    """Compute the SHA-256 hex digest and byte size of a local file."""
     hasher = hashlib.sha256()
     total_bytes = 0
     with path.open("rb") as fh:
@@ -199,6 +204,7 @@ def fetch_snapshot(
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     max_retries: int = DEFAULT_MAX_RETRIES,
 ) -> DownloadResult:
+    """Download the live DOHMH CSV and Socrata view metadata into ``work_dir``."""
     fetched_at = dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     source_metadata = fetch_source_metadata(metadata_url, timeout=timeout, max_retries=max_retries)
     csv_path = work_dir / "source.csv"

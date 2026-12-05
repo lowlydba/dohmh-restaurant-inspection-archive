@@ -4,11 +4,12 @@
 
 [![CI](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/ci.yml/badge.svg)](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/ci.yml)
 [![Daily Snapshot](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/daily-snapshot.yml/badge.svg)](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/daily-snapshot.yml)
+[![Docs](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/docs.yml/badge.svg)](https://lowlydba.github.io/dohmh-restaurant-inspection-archive/)
 [![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-Dataset-ffd21e?logo=huggingface&logoColor=000)](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections)
 [![NYC Open Data 43nn-pn8j](https://img.shields.io/badge/NYC%20Open%20Data-43nn--pn8j-4493f8)](https://data.cityofnewyork.us/d/43nn-pn8j)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Daily Parquet archive pipeline for NYC Department of Health and Mental Hygiene (DOHMH) restaurant inspection results, published on [NYC Open Data](https://data.cityofnewyork.us/d/43nn-pn8j) as dataset `43nn-pn8j`.
+Daily Parquet archive pipeline for NYC Department of Health and Mental Hygiene (DOHMH) restaurant inspection results, published on [NYC Open Data](https://data.cityofnewyork.us/d/43nn-pn8j) as dataset `43nn-pn8j`. Documentation, Python API reference, and interactive DuckDB-WASM analysis live on the [GitHub Pages site](https://lowlydba.github.io/dohmh-restaurant-inspection-archive/).
 
 ## Table of Contents <!-- omit in toc -->
 
@@ -34,7 +35,7 @@ Run one local dry-run capture against live NYC Open Data without any credentials
 1. Install dependencies with uv:
 
    ```bash
-   uv sync --group dev --extra mirror
+   uv sync --group dev
    ```
 
 2. Fetch, validate, and convert today's live extract into a staged Parquet snapshot:
@@ -117,7 +118,7 @@ Convert a local CSV into a staged archive directory (override row-count bounds w
 uv run dohmh-archive snapshot --csv data/source.csv --output-dir out --min-rows 1 --min-distinct-camis 1
 ```
 
-Upload an already-built snapshot directory to Hugging Face and an optional Source Cooperative S3 mirror:
+Upload an already-built snapshot directory to Hugging Face (`--source-coop-s3-uri` is also available for a potential future Source Cooperative S3 mirror, not currently enabled):
 
 ```bash
 uv run dohmh-archive publish out/snapshots/record_date=2026-12-04 --hf-repo-id lowlydba/nyc-dohmh-restaurant-inspections
@@ -139,7 +140,7 @@ uv run pytest
 
 ### Archive layout
 
-Published snapshots share one layout across Hugging Face and any Source Cooperative mirror:
+Published snapshots on Hugging Face use this layout (any potential future S3 mirror would match it):
 
 - `latest/inspections.parquet`: copy of the newest snapshot. The Hugging Face Dataset Card YAML exposes only this file under the default config so the Dataset Viewer does not concatenate every daily snapshot into a duplicated table.
 - `snapshots/record_date=YYYY-MM-DD/inspections.parquet`: immutable Hive-partitioned daily snapshots compressed with Zstd.
@@ -197,7 +198,7 @@ Validation defaults (`--min-rows 200000`, `--max-rows 1000000`, `--min-distinct-
 
 NYC Open Data refreshes 43nn-pn8j daily and overwrites the table in place. Closed restaurants drop out of the feed over time, and dismissed violations disappear after adjudication, which makes the live endpoint unreliable for longitudinal work. DOHMH states in its own dataset notes that the live table is not suited for historical analysis, and the [NYC Open Data Terms of Use](https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje) state that "Older versions of data sets will not be retained."
 
-This project downloads the daily CSV and Socrata view metadata, validates the schema and row bounds, converts each capture to a Zstd-compressed Parquet file without altering raw semantics, and publishes immutable dated snapshots to a public Hugging Face dataset repository (with optional S3 mirroring to Source Cooperative). Offloading storage to Hugging Face keeps the Git repository small while making every daily snapshot queryable over HTTP with DuckDB or PyArrow.
+This project downloads the daily CSV and Socrata view metadata, validates the schema and row bounds, converts each capture to a Zstd-compressed Parquet file without altering raw semantics, and publishes immutable dated snapshots to a public Hugging Face dataset repository (the CLI also includes S3 mirroring support for a potential future Source Cooperative mirror, not currently enabled). Offloading storage to Hugging Face keeps the Git repository small while making every daily snapshot queryable over HTTP with DuckDB or PyArrow.
 
 ### Downstream analysis ideas
 

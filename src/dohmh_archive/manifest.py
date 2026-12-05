@@ -16,6 +16,8 @@ MANIFEST_SCHEMA_VERSION = 1
 
 @dataclass(frozen=True)
 class PublishDecision:
+    """Outcome of checking a candidate snapshot against the current manifest."""
+
     should_publish: bool
     reason: str
     update_latest: bool
@@ -23,6 +25,7 @@ class PublishDecision:
 
 
 def empty_manifest() -> dict[str, Any]:
+    """Return an empty manifest dictionary for the configured dataset."""
     return {
         "schema_version": MANIFEST_SCHEMA_VERSION,
         "dataset_id": DATASET_ID,
@@ -33,12 +36,14 @@ def empty_manifest() -> dict[str, Any]:
 
 
 def load_manifest(path: Path) -> dict[str, Any]:
+    """Load a manifest JSON file from disk, or return an empty manifest if absent."""
     if not path.exists():
         return empty_manifest()
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def save_manifest(manifest: dict[str, Any], path: Path) -> None:
+    """Write a manifest dictionary to disk as formatted JSON."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_suffix(path.suffix + ".part")
     try:
@@ -57,6 +62,7 @@ def evaluate_publish_decision(
     csv_sha256: str,
     force: bool = False,
 ) -> PublishDecision:
+    """Decide whether a snapshot should be published and whether ``latest/`` should advance."""
     snapshots: list[dict[str, Any]] = manifest.get("snapshots", [])
     latest_entry = snapshots[-1] if snapshots else None
     latest_record_date = manifest.get("latest_record_date") or (
@@ -115,6 +121,7 @@ def update_manifest(
     *,
     published_at: str | None = None,
 ) -> dict[str, Any]:
+    """Return a copy of the manifest with the snapshot entry inserted or replaced in date order."""
     now_iso = published_at or dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat().replace(
         "+00:00", "Z"
     )

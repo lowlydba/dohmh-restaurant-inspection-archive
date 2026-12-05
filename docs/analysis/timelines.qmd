@@ -1,0 +1,213 @@
+---
+title: "Neighborhood Timelines and Lifecycle Inference"
+subtitle: "Diagnostic baseline and multi-snapshot analysis scaffold"
+echo: false
+---
+
+::: {.callout-note}
+## Work in progress
+
+Part 2 will add full neighborhood timeline maps and opening or closing inference once daily snapshots accumulate and we backfill historical DOHMH dumps. The live charts below measure baseline inputs on the latest snapshot today.
+:::
+
+Part 2 combines historical DOHMH extracts with the daily archive under `snapshots/record_date=YYYY-MM-DD/inspections.parquet` to build two longitudinal views:
+
+- Neighborhood timeline maps tracking establishment density, letter grades, and a condensed cuisine taxonomy across NTAs, ZIP codes, and council districts.
+- Opening and closing window estimates built from when each `camis` identifier first appears (often with `inspection_date = 1900-01-01` after permitting) and when that identifier leaves later snapshots.
+
+Across daily snapshots, each establishment moves through observable DOHMH states rather than exact legal open or close events:
+
+```{mermaid}
+stateDiagram-v2
+  [*] --> Permitted: first_seen with inspection_date = 1900-01-01
+  [*] --> Inspected: first_seen already inspected
+  Permitted --> Inspected: first real inspection_date
+  Inspected --> Graded: letter grade posted (A / B / C)
+  Inspected --> Pending: grade Z / P / N
+  Pending --> Graded: adjudication or re-inspection
+  Graded --> Graded: follow-up cycle or score update
+  Permitted --> Dropped: absent after last_seen
+  Inspected --> Dropped: absent after last_seen
+  Pending --> Dropped: absent after last_seen
+  Graded --> Dropped: absent after last_seen
+  Dropped --> [*]
+```
+
+While daily snapshots accumulate, the live DuckDB-WASM queries below measure two baseline inputs on `latest/inspections.parquet`: geocoding completeness and the uninspected permitted cohort.
+
+```{ojs}
+PARQUET_URL = "https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections/resolve/main/latest/inspections.parquet"
+
+db = {
+  const client = await DuckDBClient.of();
+  try {
+    await client._db.registerFileURL("inspections.parquet", PARQUET_URL, 4, false);
+    await client.query(
+      "CREATE OR REPLACE VIEW inspections AS SELECT * FROM read_parquet('inspections.parquet')"
+    );
+    await client.queryRow("SELECT COUNT(*) AS n FROM inspections");
+  } catch (_rangeError) {
+    const response = await fetch(PARQUET_URL);
+    if (!response.ok) {
+      throw new Error(`Failed to load latest Parquet snapshot (HTTP ${response.status})`);
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    await client._db.registerFileBuffer("inspections_buf.parquet", bytes);
+    await client.query(
+      "CREATE OR REPLACE VIEW inspections AS SELECT * FROM read_parquet('inspections_buf.parquet')"
+    );
+  }
+  return client;
+}
+```
+
+## Geocoding coverage by borough
+
+Neighborhood maps require valid `latitude`, `longitude`, and `nta` values. DOHMH occasionally emits `0.0, 0.0` when geocoding fails, and the archive keeps those sentinel zeroes intact so downstream spatial queries can handle them explicitly.
+
+```{ojs}
+geoRows = db.query(`
+  WITH venues AS (
+    SELECT
+      camis,
+      ANY_VALUE(boro) AS boro,
+      ANY_VALUE(latitude) AS latitude,
+      ANY_VALUE(longitude) AS longitude,
+      ANY_VALUE(nta) AS nta
+    FROM inspections
+    WHERE boro IS NOT NULL AND boro != '0'
+    GROUP BY camis
+  )
+  SELECT
+    boro,
+    CASE
+      WHEN latitude IS NULL OR longitude IS NULL THEN 'Missing coords'
+      WHEN latitude = 0.0 AND longitude = 0.0 THEN 'Zero sentinel (0.0, 0.0)'
+      ELSE 'Valid coords'
+    END AS geocode_status,
+    COUNT(*) AS establishments,
+    COUNT(nta) AS with_nta
+  FROM venues
+  GROUP BY 1, 2
+  ORDER BY 1, 3 DESC
+`)
+
+Plot.plot({
+  marginLeft: 95,
+  height: 280,
+  x: { label: "Distinct establishments (camis)", grid: true },
+  y: { label: null },
+  color: {
+    legend: true,
+    domain: ["Valid coords", "Zero sentinel (0.0, 0.0)", "Missing coords"],
+    range: ["#2e7d32", "#f57c00", "#c62828"]
+  },
+  marks: [
+    Plot.barX(geoRows, {
+      y: "boro",
+      x: "establishments",
+      fill: "geocode_status",
+      sort: { y: "-x" },
+      tip: true
+    }),
+    Plot.ruleX([0])
+  ]
+})
+
+Inputs.table(geoRows)
+```
+
+## Newly permitted, uninspected cohort (`1900-01-01`)
+
+Establishments carrying `inspection_date = DATE '1900-01-01'` hold a permit in DOHMH records without a completed inspection yet. Tracking when a `camis` transitions from `1900-01-01` to a real inspection date provides an upper-bound signal for opening windows.
+
+```{ojs}
+uninspectedByBoro = db.query(`
+  SELECT
+    COALESCE(NULLIF(boro, '0'), 'Unknown') AS boro,
+    COUNT(DISTINCT camis) AS uninspected_venues
+  FROM inspections
+  WHERE inspection_date = DATE '1900-01-01'
+  GROUP BY 1
+  ORDER BY 2 DESC
+`)
+
+Plot.plot({
+  marginLeft: 95,
+  height: 240,
+  x: { label: "Uninspected permitted establishments (camis)", grid: true },
+  y: { label: null },
+  marks: [
+    Plot.barX(uninspectedByBoro, {
+      y: "boro",
+      x: "uninspected_venues",
+      fill: "#5c6bc0",
+      sort: { y: "-x" },
+      tip: true
+    }),
+    Plot.ruleX([0])
+  ]
+})
+```
+
+```{ojs}
+uninspectedSample = db.query(`
+  SELECT DISTINCT
+    camis,
+    dba,
+    boro,
+    zipcode,
+    nta,
+    cuisine_description
+  FROM inspections
+  WHERE inspection_date = DATE '1900-01-01'
+  ORDER BY boro, dba
+  LIMIT 100
+`)
+
+viewof searchPermit = Inputs.search(uninspectedSample, {
+  placeholder: "Filter sample by DBA, borough, ZIP, NTA, or cuisine"
+})
+
+Inputs.table(searchPermit, { rows: 12 })
+```
+
+## Multi-snapshot SQL scaffold
+
+Once multiple daily snapshots and historical backfills sit under `snapshots/record_date=YYYY-MM-DD/`, DuckDB can compute neighborhood density, grade mix, and presence windows directly from Hive-partitioned Parquet:
+
+```sql
+WITH presence AS (
+  SELECT
+    camis,
+    ANY_VALUE(dba) AS dba,
+    ANY_VALUE(boro) AS boro,
+    ANY_VALUE(nta) AS nta,
+    ANY_VALUE(cuisine_description) AS cuisine_description,
+    MIN(record_date) AS first_seen,
+    MAX(record_date) AS last_seen,
+    BOOL_OR(inspection_date = DATE '1900-01-01') AS started_uninspected
+  FROM read_parquet(
+    'hf://datasets/lowlydba/nyc-dohmh-restaurant-inspections/snapshots/record_date=*/inspections.parquet',
+    hive_partitioning = true
+  )
+  GROUP BY camis
+),
+bounds AS (
+  SELECT MAX(last_seen) AS archive_head FROM presence
+)
+SELECT
+  presence.nta,
+  presence.boro,
+  COUNT(*) AS ever_seen_venues,
+  COUNT(*) FILTER (WHERE presence.last_seen = bounds.archive_head) AS active_at_head,
+  COUNT(*) FILTER (WHERE presence.last_seen < bounds.archive_head) AS exited_before_head,
+  COUNT(*) FILTER (WHERE presence.started_uninspected) AS observed_from_permit
+FROM presence, bounds
+WHERE presence.nta IS NOT NULL
+GROUP BY 1, 2
+ORDER BY active_at_head DESC
+LIMIT 25;
+```
+
+Presence bounds measure appearance in DOHMH extracts rather than exact legal opening or closing dates, because permitting and inactivity removals lag real-world events.

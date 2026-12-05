@@ -1,0 +1,119 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "DOHMH Inspection Archive"
+  description: "Daily snapshots and analysis of NYC restaurant inspections."
+  site-url: "https://lowlydba.github.io/dohmh-restaurant-inspection-archive/"
+  repo-url: "https://github.com/lowlydba/dohmh-restaurant-inspection-archive"
+  repo-subdir: docs
+  repo-actions: [source, issue]
+  page-navigation: true
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: tutorial/index.qmd
+        text: Tutorial
+      - href: how-to/index.qmd
+        text: How-to Guides
+      - href: analysis/index.qmd
+        text: Analysis
+      - href: reference/index.qmd
+        text: Reference
+      - href: explanation/index.qmd
+        text: Explanation
+    right:
+      - icon: database
+        text: Hugging Face
+        href: https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections
+      - icon: github
+        href: https://github.com/lowlydba/dohmh-restaurant-inspection-archive
+        aria-label: GitHub repository
+  sidebar:
+    style: docked
+    search: true
+    contents:
+      - text: Overview
+        href: index.qmd
+      - text: Tutorial
+        href: tutorial/index.qmd
+      - text: How-to Guides
+        href: how-to/index.qmd
+      - section: Analysis
+        contents:
+          - analysis/index.qmd
+          - analysis/timelines.qmd
+      - section: Reference
+        contents:
+          - text: Archive and CLI Reference
+            href: reference/index.qmd
+          - text: Python API
+            href: reference/api/index.qmd
+      - text: Explanation
+        href: explanation/index.qmd
+
+format:
+  html:
+    theme:
+      light: cosmo
+      dark: darkly
+    highlight-style: github
+    toc: true
+    code-copy: true
+    css: styles.css
+
+quartodoc:
+  package: dohmh_archive
+  dir: reference/api
+  title: Python API
+  style: pkgdown
+  parser: google
+  renderer:
+    style: markdown
+    show_signature_annotations: true
+  sections:
+    - title: Fetch
+      desc: Download NYC Open Data CSV extracts and Socrata view metadata.
+      contents:
+        - fetch.fetch_snapshot
+        - fetch.fetch_source_metadata
+        - fetch.download_csv
+        - fetch.sha256_file
+        - fetch.DownloadResult
+    - title: Schema and Transform
+      desc: Validate Socrata CSV snapshots and convert them to Zstd Parquet.
+      contents:
+        - transform.build_snapshot
+        - transform.load_and_validate_csv
+        - transform.ValidationConfig
+        - transform.SnapshotBuildResult
+        - transform.ValidationError
+    - title: Manifest
+      desc: Track archived snapshots and decide when a new run should publish.
+      contents:
+        - manifest.empty_manifest
+        - manifest.load_manifest
+        - manifest.save_manifest
+        - manifest.evaluate_publish_decision
+        - manifest.update_manifest
+        - manifest.PublishDecision
+    - title: Publish and Dataset Card
+      desc: Upload snapshots to Hugging Face Hub, mirror to S3, and render Dataset Cards.
+      contents:
+        - publish.publish_to_huggingface
+        - publish.mirror_to_source_coop
+        - publish.stage_local_archive
+        - publish.fetch_hf_head_sha
+        - publish.fetch_hf_manifest
+        - publish.fetch_s3_manifest
+        - publish.build_hf_commit_operations
+        - publish.parse_s3_uri
+        - publish.PublishResult
+        - dataset_card.render_dataset_card
+    - title: CLI
+      desc: Command-line entry point and argument parser for dohmh-archive.
+      contents:
+        - cli.build_parser
+        - cli.main

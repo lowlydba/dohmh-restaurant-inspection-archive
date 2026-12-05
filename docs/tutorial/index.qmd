@@ -1,0 +1,64 @@
+---
+title: "Tutorial: First Local Snapshot"
+---
+
+Run one local dry-run capture against live NYC Open Data without any credentials or uploads.
+
+## Prerequisites
+
+Install [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer, then clone the [dohmh-restaurant-inspection-archive repository](https://github.com/lowlydba/dohmh-restaurant-inspection-archive).
+
+## 1. Install dependencies
+
+```bash
+uv sync --group dev
+```
+
+## 2. Capture and convert today's live extract
+
+Run the CLI in dry-run mode:
+
+```bash
+uv run dohmh-archive run --dry-run --output-dir out --json
+```
+
+Progress logs write to stderr, and the structured summary prints to stdout. The command downloads the CSV extract and view metadata, validates row bounds and required columns, and writes `inspections.parquet`, `metadata.json`, `manifest.json`, `latest/inspections.parquet`, and the Dataset Card under `out/`.
+
+## 3. Inspect the generated snapshot
+
+Replace the date below with the `record_date` from the summary output:
+
+```bash
+uv run dohmh-archive inspect out/snapshots/record_date=2026-12-04
+```
+
+The `inspect` subcommand reads `metadata.json` for a snapshot directory, or prints Arrow schema metadata for a Parquet file.
+
+## 4. Query the local Parquet file
+
+Run a quick aggregation against `out/latest/inspections.parquet` with either the [DuckDB CLI](https://duckdb.org/docs/installation/) or PyArrow from Step 1:
+
+::: {.panel-tabset}
+
+#### DuckDB CLI
+
+```sql
+SELECT
+  boro,
+  grade,
+  COUNT(*) AS violation_rows,
+  COUNT(DISTINCT camis) AS establishments
+FROM read_parquet('out/latest/inspections.parquet')
+GROUP BY 1, 2
+ORDER BY 1, 4 DESC;
+```
+
+#### Python (PyArrow)
+
+```bash
+uv run python -c "import pyarrow.parquet as pq, pyarrow.compute as pc; t = pq.read_table('out/latest/inspections.parquet', columns=['camis', 'boro', 'grade']); print('rows:', t.num_rows, 'distinct camis:', pc.count_distinct(t['camis']).as_py())"
+```
+
+:::
+
+Next, check the [How-to Guides](../how-to/index.qmd) to query the published Hugging Face dataset directly, or open the [Archive Explorer](../analysis/index.qmd) to run SQL queries in the browser.

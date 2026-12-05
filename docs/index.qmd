@@ -1,0 +1,66 @@
+---
+pagetitle: "DOHMH Restaurant Inspection Archive"
+toc: false
+---
+
+<img src="assets/hero.svg" alt="NYC DOHMH Restaurant Inspection Archive: daily versioned Parquet snapshots of NYC restaurant inspections" class="hero-banner">
+
+::: {.overview-lead}
+NYC Open Data overwrites the city's restaurant inspection table daily, which removes closed establishments and dismissed violations. This project stores daily Parquet snapshots on [Hugging Face](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections) and runs live DuckDB-WASM analysis in your browser.
+:::
+
+```{=html}
+<div class="cta-row">
+  <a href="analysis/index.html" class="btn btn-civic">Open Archive Explorer</a>
+  <a href="tutorial/index.html" class="btn btn-outline-secondary">Run a Local Snapshot</a>
+  <a href="https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections" class="btn btn-outline-secondary">View Hugging Face Dataset</a>
+</div>
+```
+
+## How it works
+
+<img src="assets/how-it-works.svg" alt="Data flow: NYC Open Data overwrites its daily CSV in place; dohmh-archive validates and converts each extract to Zstd Parquet; Hugging Face appends immutable dated partitions; your browser queries Parquet over HTTP range requests with DuckDB-WASM." class="flow-diagram">
+
+```{=html}
+<div class="overview-grid">
+  <div class="overview-card">
+    <div class="overview-card-title">1. Append-only daily archive</div>
+    <p class="overview-card-desc">Captures each ephemeral CSV extract and view metadata before NYC Open Data overwrites it, validates schema and row bounds, and appends an immutable Parquet partition by <code>record_date</code>.</p>
+  </div>
+  <div class="overview-card">
+    <div class="overview-card-title">2. Browser-side analysis</div>
+    <p class="overview-card-desc">Queries the published Parquet files over HTTP range requests with DuckDB-WASM for grade counts, cuisine mix, geocoding diagnostics, and neighborhood timelines.</p>
+  </div>
+</div>
+```
+
+## Explore the site
+
+```{=html}
+<div class="overview-grid">
+  <a href="analysis/index.html" class="overview-card">
+    <div class="overview-card-title">Archive Explorer</div>
+    <p class="overview-card-desc">Filter the live snapshot by borough and grade, inspect score distributions, and run DuckDB SQL in the browser.</p>
+  </a>
+  <a href="analysis/timelines.html" class="overview-card">
+    <div class="overview-card-title">Neighborhood Timelines (WIP)</div>
+    <p class="overview-card-desc">Work in progress for Part 2: geocoding coverage, uninspected permit records (<code>1900-01-01</code>), and the multi-snapshot SQL scaffold.</p>
+  </a>
+  <a href="tutorial/index.html" class="overview-card">
+    <div class="overview-card-title">Tutorial</div>
+    <p class="overview-card-desc">Install dependencies with uv, run one dry-run capture against NYC Open Data, and query the local Parquet snapshot.</p>
+  </a>
+  <a href="how-to/index.html" class="overview-card">
+    <div class="overview-card-title">How-to Guides</div>
+    <p class="overview-card-desc">Query the Hugging Face archive with DuckDB, process local CSV files by stage, and run repository checks.</p>
+  </a>
+  <a href="reference/index.html" class="overview-card">
+    <div class="overview-card-title">Reference and Python API</div>
+    <p class="overview-card-desc">Archive layout, 27-column Parquet schema, CLI flags, licensing, and the quartodoc Python API reference.</p>
+  </a>
+  <a href="explanation/index.html" class="overview-card">
+    <div class="overview-card-title">Explanation</div>
+    <p class="overview-card-desc">Why the live inspection table requires external archiving, DOHMH data quirks, and the Quarto plus DuckDB-WASM architecture.</p>
+  </a>
+</div>
+```
