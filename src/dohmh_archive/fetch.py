@@ -236,6 +236,7 @@ def sha256_file(path: Path) -> tuple[str, int]:
         FileNotFoundError: If ``path`` does not exist.
 
     Examples:
+        >>> from dohmh_archive.fetch import sha256_file
         >>> import tempfile
         >>> from pathlib import Path
         >>> with tempfile.TemporaryDirectory() as tmp:

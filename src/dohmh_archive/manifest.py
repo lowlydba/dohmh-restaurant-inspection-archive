@@ -40,6 +40,7 @@ def empty_manifest() -> dict[str, Any]:
         and ``updated_at``.
 
     Examples:
+        >>> from dohmh_archive.manifest import empty_manifest
         >>> manifest = empty_manifest()
         >>> manifest["dataset_id"], manifest["snapshots"]
         ('43nn-pn8j', [])
@@ -68,6 +69,7 @@ def load_manifest(path: Path) -> dict[str, Any]:
     Examples:
         >>> import tempfile
         >>> from pathlib import Path
+        >>> from dohmh_archive.manifest import load_manifest
         >>> with tempfile.TemporaryDirectory() as tmp:
         ...     load_manifest(Path(tmp) / "manifest.json")["snapshots"]
         []
@@ -94,6 +96,7 @@ def save_manifest(manifest: dict[str, Any], path: Path) -> None:
     Examples:
         >>> import tempfile
         >>> from pathlib import Path
+        >>> from dohmh_archive.manifest import empty_manifest, load_manifest, save_manifest
         >>> with tempfile.TemporaryDirectory() as tmp:
         ...     path = Path(tmp) / "manifest.json"
         ...     save_manifest(empty_manifest(), path)
@@ -132,6 +135,7 @@ def evaluate_publish_decision(
         already archived, or when the CSV hash matches the latest snapshot.
 
     Examples:
+        >>> from dohmh_archive.manifest import empty_manifest, evaluate_publish_decision
         >>> decision = evaluate_publish_decision(
         ...     empty_manifest(), record_date="2026-01-05", csv_sha256="abc"
         ... )

@@ -529,6 +529,7 @@ def build_parser() -> argparse.ArgumentParser:
         The configured parser. Each subcommand sets a ``handler`` default used by ``main``.
 
     Examples:
+        >>> from dohmh_archive.cli import build_parser
         >>> parser = build_parser()
         >>> parser.prog
         'dohmh-archive'

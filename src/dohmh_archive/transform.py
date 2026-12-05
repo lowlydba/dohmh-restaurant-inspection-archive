@@ -54,6 +54,7 @@ class ValidationConfig:
         min_distinct_camis: Minimum allowed number of distinct ``camis`` values.
 
     Examples:
+        >>> from dohmh_archive.transform import ValidationConfig
         >>> ValidationConfig(min_rows=1, min_distinct_camis=1).max_rows
         1000000
     """
@@ -313,8 +314,9 @@ def build_snapshot(
     Args:
         csv_path: Path to the Socrata CSV export.
         output_dir: Archive root that receives the ``snapshots/`` tree.
-        csv_sha256: Precomputed CSV digest. Computed from ``csv_path`` if omitted
-            together with ``csv_bytes``.
+        csv_sha256: Precomputed CSV digest. Both ``csv_sha256`` and ``csv_bytes``
+            must be given to skip hashing; otherwise both are recomputed from
+            ``csv_path``.
         csv_bytes: Precomputed CSV size in bytes.
         fetched_at: UTC fetch timestamp to record. Defaults to now.
         source_metadata: Socrata view metadata to embed in ``metadata.json``.
