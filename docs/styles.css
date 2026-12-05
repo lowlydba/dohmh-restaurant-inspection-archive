@@ -1,19 +1,19 @@
 /* Self-hosted fonts (SIL OFL, see assets/fonts). */
 
 @font-face {
-  font-family: "JetBrains Mono";
+  font-family: "Intel One Mono";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("assets/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+  src: url("assets/fonts/intel-one-mono-latin-400-normal.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "JetBrains Mono";
+  font-family: "Intel One Mono";
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("assets/fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
+  src: url("assets/fonts/intel-one-mono-latin-700-normal.woff2") format("woff2");
 }
 
 /* Reserve space for async-rendered charts so the page does not jump when they load. */

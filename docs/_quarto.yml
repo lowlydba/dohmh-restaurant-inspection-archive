@@ -65,7 +65,7 @@ format:
       light: cosmo
       dark: darkly
     mainfont: "Segoe UI, system-ui, -apple-system, Roboto, Helvetica Neue, Arial, sans-serif"
-    monofont: "JetBrains Mono"
+    monofont: "Intel One Mono"
     fontsize: 1.05rem
     highlight-style: github
     toc: true

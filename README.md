@@ -4,11 +4,9 @@
 
 [![CI](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/ci.yml/badge.svg)](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/ci.yml)
 [![Daily Snapshot](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/daily-snapshot.yml/badge.svg)](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/daily-snapshot.yml)
-[![Docs](https://github.com/lowlydba/dohmh-restaurant-inspection-archive/actions/workflows/docs.yml/badge.svg)](https://lowlydba.github.io/dohmh-restaurant-inspection-archive/)
-[![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-Dataset-ffd21e?logo=huggingface&logoColor=000)](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections)
 [![Downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fdatasets%2Flowlydba%2Fnyc-dohmh-restaurant-inspections%3Fexpand%255B%255D%3DdownloadsAllTime&query=%24.downloadsAllTime&label=%F0%9F%A4%97%20downloads&color=blue)](https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections)
+[![WCAG 2 AA](https://img.shields.io/badge/WCAG%202-AA%20(pa11y)-0a7d33)](https://lowlydba.github.io/dohmh-restaurant-inspection-archive/how-to/#check-site-accessibility-in-light-and-dark-modes)
 [![NYC Open Data 43nn-pn8j](https://img.shields.io/badge/NYC%20Open%20Data-43nn--pn8j-4493f8)](https://data.cityofnewyork.us/d/43nn-pn8j)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Daily Parquet archive pipeline for NYC Department of Health and Mental Hygiene (DOHMH) restaurant inspection results, published on [NYC Open Data](https://data.cityofnewyork.us/d/43nn-pn8j) as dataset `43nn-pn8j`. Documentation, Python API reference, and interactive DuckDB-WASM analysis live on the [GitHub Pages site](https://lowlydba.github.io/dohmh-restaurant-inspection-archive/).
 
