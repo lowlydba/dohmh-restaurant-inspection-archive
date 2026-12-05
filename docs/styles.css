@@ -255,6 +255,11 @@ body.quarto-dark h4 code {
   margin: 0.5rem 0 1.25rem;
 }
 
+[id^="ojs-cell"] input[type="search"] {
+  width: min(28rem, 100%);
+  margin: 0.25rem 0.75rem 0.25rem 0;
+}
+
 [id^="ojs-cell"] form > div:has(> table) {
   margin-top: 0.75rem;
   border-radius: var(--ctl-radius);
