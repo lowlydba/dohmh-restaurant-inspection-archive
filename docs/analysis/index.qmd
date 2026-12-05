@@ -138,6 +138,7 @@ html`<div class="filter-summary">
 
 Each establishment (`camis`) can appear across multiple inspections and grades in a snapshot; counts below reflect the active filter above.
 
+::: {.chart-slot style="--slot-h: 400px"}
 ```{ojs}
 boroGradeRows = db.query(`
   SELECT
@@ -176,11 +177,13 @@ Plot.plot({
   ]
 })
 ```
+:::
 
 ## Top cuisines by distinct establishments
 
 Updates live with the borough, grade, and top-N controls above.
 
+::: {.chart-slot style="--slot-h: 400px"}
 ```{ojs}
 topCuisineRows = db.query(`
   SELECT
@@ -211,6 +214,7 @@ Plot.plot({
   ]
 })
 ```
+:::
 
 ## Inspection score distribution
 
