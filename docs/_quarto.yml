@@ -49,6 +49,8 @@ website:
         contents:
           - text: Archive and CLI Reference
             href: reference/index.qmd
+          - text: Wayback Machine captures
+            href: reference/wayback-captures.qmd
           - text: Python API
             href: reference/api/index.qmd
       - text: Explanation
