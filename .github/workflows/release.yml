@@ -39,15 +39,29 @@ jobs:
 
       - name: Compute next version
         id: version
+        env:
+          NOOP: ${{ inputs.noop }}
         run: |
-          current_tag="$(svu current)"
-          next_tag="$(svu next)"
+          if [[ "${GITHUB_REF}" != "refs/heads/main" && "${NOOP}" != "true" ]]; then
+            echo "Refusing to publish from ${GITHUB_REF}; run with noop=true or dispatch from main." >&2
+            exit 1
+          fi
+          svu_args=()
+          if [[ -n "$(git tag --merged HEAD --list 'v[0-9]*.[0-9]*.[0-9]*')" ]]; then
+            svu_args+=(--tag.pattern 'v[0-9]*.[0-9]*.[0-9]*')
+          fi
+          current_tag="$(svu current "${svu_args[@]}")"
+          next_tag="$(svu next "${svu_args[@]}")"
           if git rev-parse --verify --quiet "refs/tags/${current_tag}" >/dev/null; then
             previous_tag="${current_tag}"
           else
             previous_tag=""
           fi
           if [[ "${next_tag}" != "${current_tag}" ]]; then
+            if existing_sha="$(git rev-parse --verify --quiet "refs/tags/${next_tag}^{commit}")"; then
+              echo "Tag ${next_tag} already exists at ${existing_sha}; refusing to overwrite or attach assets." >&2
+              exit 1
+            fi
             should_release="true"
             version="${next_tag#v}"
           else
@@ -64,14 +78,14 @@ jobs:
           echo "current_tag=${current_tag} next_tag=${next_tag} should_release=${should_release}"
 
       - name: Set up uv
-        if: steps.version.outputs.should_release == 'true' && inputs.noop != true
+        if: github.ref == 'refs/heads/main' && steps.version.outputs.should_release == 'true' && inputs.noop != true
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
           enable-cache: true
 
       - name: Build distributions and create GitHub Release
-        if: steps.version.outputs.should_release == 'true' && inputs.noop != true
+        if: github.ref == 'refs/heads/main' && steps.version.outputs.should_release == 'true' && inputs.noop != true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NEXT_TAG: ${{ steps.version.outputs.next_tag }}
