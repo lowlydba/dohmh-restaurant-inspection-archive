@@ -88,11 +88,15 @@ viewof selectedGrade = Inputs.select(
 ```
 
 ```{ojs}
-viewof topN = Inputs.range([5, 25], {
-  label: "Top cuisines",
-  step: 1,
-  value: 12
-})
+viewof topN = {
+  const control = Inputs.range([5, 25], {
+    label: "Top cuisines",
+    step: 1,
+    value: 12
+  });
+  control.querySelectorAll("input").forEach((input) => input.setAttribute("aria-label", "Top cuisines"));
+  return control;
+}
 ```
 :::
 

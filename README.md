@@ -136,6 +136,20 @@ uv run zizmor --persona pedantic --offline .
 uv run pytest
 ```
 
+### Check site accessibility in light and dark modes
+
+CI runs pa11y-ci (WCAG2AA) against the rendered site in both color schemes. To reproduce locally, render the site, serve it on port 8080, and run each config:
+
+```bash
+uv sync --locked --no-dev --group docs
+cd docs && uv run quartodoc build && quarto render && cd ..
+python -m http.server 8080 --directory docs/_site &
+npx pa11y-ci@4.1.1 --config .pa11y/light.json
+npx pa11y-ci@4.1.1 --config .pa11y/dark.json
+```
+
+The dark config clicks the Quarto color-scheme toggle before testing. Both configs ignore four rules that fire on markup Quarto and Observable Inputs generate: duplicate ids from the dual-theme stylesheets, empty toggle anchors, the icon-only navbar link, and forms without a submit button.
+
 ## Reference
 
 ### Archive layout

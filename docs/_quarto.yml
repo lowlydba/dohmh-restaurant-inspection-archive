@@ -27,6 +27,7 @@ website:
     right:
       - icon: database
         text: Hugging Face
+        aria-label: Hugging Face dataset
         href: https://huggingface.co/datasets/lowlydba/nyc-dohmh-restaurant-inspections
       - icon: github
         href: https://github.com/lowlydba/dohmh-restaurant-inspection-archive

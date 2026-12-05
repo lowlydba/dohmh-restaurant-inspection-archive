@@ -1,0 +1,28 @@
+{
+  "urls": [
+    "http://localhost:8080/index.html",
+    "http://localhost:8080/tutorial/index.html",
+    "http://localhost:8080/how-to/index.html",
+    "http://localhost:8080/analysis/index.html",
+    "http://localhost:8080/analysis/timelines.html",
+    "http://localhost:8080/reference/index.html",
+    "http://localhost:8080/reference/api/index.html",
+    "http://localhost:8080/explanation/index.html"
+  ],
+  "defaults": {
+    "standard": "WCAG2AA",
+    "ignore": [
+      "WCAG2AA.Principle4.Guideline4_1.4_1_1.F77",
+      "WCAG2AA.Principle4.Guideline4_1.4_1_2.H91.A.EmptyNoId",
+      "WCAG2AA.Principle4.Guideline4_1.4_1_2.H91.A.NoContent",
+      "WCAG2AA.Principle3.Guideline3_2.3_2_2.H32.2"
+    ],
+    "timeout": 60000,
+    "chromeLaunchConfig": {
+      "args": [
+        "--no-sandbox"
+      ]
+    }
+  }
+}
+

@@ -144,3 +144,75 @@ a.overview-card:hover {
   margin: 0;
   line-height: 1.45;
 }
+
+/* Mermaid nodes: keep dark text on a light fill so contrast holds in both themes. */
+.node rect,
+.node polygon,
+.node path,
+.node circle {
+  fill: #eef3fb !important;
+  stroke: #0057b8 !important;
+}
+
+.node foreignObject div,
+.node foreignObject span,
+.node foreignObject p,
+.node .nodeLabel,
+.node .label {
+  color: #1a1a1a !important;
+}
+
+h1 code,
+h2 code,
+h3 code,
+h4 code {
+  color: var(--bs-body-color);
+}
+
+/* Dark-mode link and button colors that clear WCAG AA on the darkly background. */
+body.quarto-dark .nav-page a,
+body.quarto-dark .nav-page-text,
+body.quarto-dark .quarto-page-breadcrumbs a,
+body.quarto-dark .breadcrumb-item a,
+body.quarto-dark #title-block-header nav a,
+body.quarto-dark .nav-tabs .nav-link {
+  color: #8db8f0;
+}
+
+body.quarto-dark .nav-tabs .nav-link.active {
+  color: var(--bs-body-color);
+}
+
+body.quarto-dark .btn-outline-secondary {
+  color: #dee2e6;
+  border-color: #adb5bd;
+}
+
+body.quarto-dark .btn-outline-secondary:hover {
+  color: #212529;
+  background-color: #dee2e6;
+}
+
+body.quarto-dark .node foreignObject div,
+body.quarto-dark .node foreignObject span,
+body.quarto-dark .node foreignObject p,
+body.quarto-dark .node .nodeLabel,
+body.quarto-dark .node .label {
+  color: #f8f9fa !important;
+}
+
+body.quarto-dark .node rect,
+body.quarto-dark .node polygon,
+body.quarto-dark .node path,
+body.quarto-dark .node circle {
+  fill: #2b3e50 !important;
+  stroke: #8db8f0 !important;
+}
+
+body.quarto-dark h1 code,
+body.quarto-dark h2 code,
+body.quarto-dark h3 code,
+body.quarto-dark h4 code {
+  color: #f8f9fa;
+  background: transparent;
+}
