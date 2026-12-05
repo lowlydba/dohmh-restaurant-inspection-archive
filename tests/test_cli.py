@@ -131,6 +131,10 @@ def test_cli_run_downloads_when_check_cannot_skip(
         main(argv)
 
 
+def test_cli_run_skip_check_requires_hf_repo_without_dry_run(tmp_path: Path) -> None:
+    assert main(["run", "--output-dir", str(tmp_path), "--skip-if-unchanged"]) == 1
+
+
 def test_cli_run_dry_run_with_local_csv(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     csv_path = _write_csv(tmp_path / "source.csv", SAMPLE_ROWS)
     out_dir = tmp_path / "out"

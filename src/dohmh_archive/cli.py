@@ -521,6 +521,11 @@ def _cmd_run(args: argparse.Namespace) -> int:
     raw_dir = output_dir / "raw" if args.keep_csv else None
 
     if args.skip_if_unchanged and args.csv is None and not args.force:
+        if not args.hf_repo_id and not args.dry_run:
+            raise ValueError(
+                "A Hugging Face dataset repo ID is required (--hf-repo-id or HF_REPO_ID) "
+                "unless --dry-run is set."
+            )
         skipped = _check_source_unchanged(args, output_dir)
         if skipped is not None:
             _emit_output(skipped, as_json=args.json)
