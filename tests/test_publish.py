@@ -7,9 +7,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import pytest
 import yaml
-from huggingface_hub.errors import EntryNotFoundError
+from huggingface_hub.errors import EntryNotFoundError, RepositoryNotFoundError
 
 from dohmh_archive.dataset_card import render_dataset_card
 from dohmh_archive.manifest import empty_manifest, update_manifest
@@ -95,7 +96,7 @@ class _FakeHfApi:
         self,
         existing_manifest: dict[str, Any] | None,
         tmp_path: Path,
-        head_sha: str = "deadbeef1234567890",
+        head_sha: str | None = "deadbeef1234567890",
     ) -> None:
         self._existing_manifest = existing_manifest
         self._tmp_path = tmp_path
@@ -113,8 +114,13 @@ class _FakeHfApi:
         private: bool,
     ) -> None:
         self.created_repos.append(repo_id)
+        if self._head_sha is None:
+            self._head_sha = "initialcommit0000"
 
     def repo_info(self, *, repo_id: str, repo_type: str) -> _FakeRepoInfo:
+        if self._head_sha is None:
+            response = httpx2.Response(404, request=httpx2.Request("GET", "https://huggingface.co"))
+            raise RepositoryNotFoundError("repo not found", response=response)
         return _FakeRepoInfo(sha=self._head_sha)
 
     def hf_hub_download(
@@ -165,6 +171,7 @@ def test_publish_to_huggingface_uploads_expected_files(tmp_path: Path) -> None:
 
     assert result.published is True
     assert result.commit_url is not None
+    assert fake_api.created_repos == []
     assert fake_api.download_revisions == ["abc123head"]
     assert len(fake_api.commits) == 1
     assert fake_api.commits[0]["parent_commit"] == "abc123head"
@@ -175,6 +182,21 @@ def test_publish_to_huggingface_uploads_expected_files(tmp_path: Path) -> None:
         "manifest.json",
         "README.md",
     }
+
+
+def test_publish_to_huggingface_creates_missing_repo(tmp_path: Path) -> None:
+    snap = _build_local_fake_snapshot(tmp_path, "2026-12-04", "csv-1")
+    fake_api = _FakeHfApi(existing_manifest=None, tmp_path=tmp_path, head_sha=None)
+
+    result = publish_to_huggingface(
+        snapshot=snap,
+        repo_id="lowlydba/nyc-dohmh-restaurant-inspections",
+        api=fake_api,
+    )
+
+    assert result.published is True
+    assert fake_api.created_repos == ["lowlydba/nyc-dohmh-restaurant-inspections"]
+    assert fake_api.commits[0]["parent_commit"] == "initialcommit0000"
 
 
 def test_publish_to_huggingface_skips_when_already_archived(tmp_path: Path) -> None:

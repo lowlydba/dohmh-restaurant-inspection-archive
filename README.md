@@ -201,15 +201,14 @@ Validation defaults (`--min-rows 200000`, `--max-rows 1000000`, `--min-distinct-
 Three workflows live under `.github/workflows/`:
 
 - `ci.yml`: runs Ruff lint and format checks, ty, and pytest across Python 3.11, 3.12, and 3.13 with StepSecurity Harden-Runner enabled, then aggregates job results into one check with [lowlydba/are-we-good](https://github.com/lowlydba/are-we-good).
-- `daily-snapshot.yml`: runs daily at 13:30 UTC (and on manual `workflow_dispatch` with `dry_run` and `force` inputs) by calling `uv run dohmh-archive run --output-dir out --json`. Source Cooperative OIDC steps stay commented out in the workflow until publisher access is configured.
+- `daily-snapshot.yml`: runs daily at 13:30 UTC (and on manual `workflow_dispatch` with `dry_run` and `force` inputs) by calling `uv run dohmh-archive run --output-dir out --json`. Authentication uses Hugging Face Trusted Publishers OIDC (`HF_OIDC_RESOURCE`) with no stored `HF_TOKEN` secret. Source Cooperative OIDC steps stay commented out in the workflow until publisher access is configured.
 - `release.yml`: runs Python Semantic Release on pushes to main using Conventional Commits to tag HEAD and publish a GitHub Release with built wheel and sdist artifacts (no release commits pushed to main).
 
-Configure these repository variables and secrets before enabling scheduled publishing:
+Configure these repository variables before enabling scheduled publishing (and add a GitHub Actions Trusted Publisher on the target Hugging Face dataset repo scoped to `refs/heads/main` and `.github/workflows/daily-snapshot.yml`):
 
 | Setting | Type | Required | Purpose |
 | --- | --- | --- | --- |
 | `HF_REPO_ID` | Variable | Yes | Target Hugging Face dataset repo (for example lowlydba/nyc-dohmh-restaurant-inspections). |
-| `HF_TOKEN` | Secret | Yes | Hugging Face write token for dataset commits. |
 | `SOURCE_COOP_S3_URI` | Variable | Optional | Destination `s3://bucket/prefix` URI when mirroring to Source Cooperative. |
 | `SOURCE_COOP_ROLE_ARN` | Variable | Optional | IAM role ARN assumed via GitHub Actions OIDC once Source Cooperative mirroring is uncommented. |
 | `SOURCE_COOP_REGION` | Variable | Optional | AWS region for Source Cooperative uploads (defaults to `us-west-2` for OIDC). |

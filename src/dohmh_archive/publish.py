@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import shutil
 import tempfile
 from dataclasses import dataclass
@@ -176,13 +175,16 @@ def publish_to_huggingface(
     ensure_repo: bool = True,
     api: HfApiProtocol | None = None,
 ) -> PublishResult:
-    hf_api: HfApiProtocol = api or HfApi(token=token or os.environ.get("HF_TOKEN"))
-    if ensure_repo and not dry_run:
-        logger.info("Ensuring Hugging Face dataset repo %s exists", repo_id)
-        hf_api.create_repo(repo_id=repo_id, repo_type="dataset", exist_ok=True, private=False)
+    # Leave token=None when unset so huggingface_hub resolves HF_OIDC_RESOURCE before HF_TOKEN.
+    hf_api: HfApiProtocol = api or HfApi(token=token)
 
     # Pin manifest read and commit to one HEAD SHA so concurrent runs cannot clobber manifest.json.
     parent_commit = fetch_hf_head_sha(hf_api, repo_id)
+    if parent_commit is None and ensure_repo and not dry_run:
+        logger.info("Creating Hugging Face dataset repo %s", repo_id)
+        hf_api.create_repo(repo_id=repo_id, repo_type="dataset", exist_ok=True, private=False)
+        parent_commit = fetch_hf_head_sha(hf_api, repo_id)
+
     current_manifest = fetch_hf_manifest(hf_api, repo_id, revision=parent_commit)
     decision = evaluate_publish_decision(
         current_manifest,

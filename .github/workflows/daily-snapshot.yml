@@ -26,8 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # Uncomment id-token: write once Source Cooperative AWS OIDC mirroring is active.
-      # id-token: write
+      id-token: write
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -63,7 +62,6 @@ jobs:
       - name: Run archive CLI
         env:
           HF_REPO_ID: ${{ vars.HF_REPO_ID }}
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           # SOURCE_COOP_S3_URI: ${{ vars.SOURCE_COOP_S3_URI }}
           # SOURCE_COOP_ENDPOINT_URL: ${{ vars.SOURCE_COOP_ENDPOINT_URL }}
           # SOURCE_COOP_REGION: ${{ vars.SOURCE_COOP_REGION }}
@@ -73,6 +71,8 @@ jobs:
           args=(run --output-dir out --json)
           if [[ "${DRY_RUN}" == "true" ]]; then
             args+=(--dry-run)
+          elif [[ -n "${HF_REPO_ID}" ]]; then
+            export HF_OIDC_RESOURCE="datasets/${HF_REPO_ID}"
           fi
           if [[ "${FORCE}" == "true" ]]; then
             args+=(--force)

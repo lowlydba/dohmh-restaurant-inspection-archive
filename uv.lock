@@ -285,7 +285,7 @@ release = [
 [package.metadata]
 requires-dist = [
     { name = "boto3", marker = "extra == 'mirror'", specifier = ">=1.35.0" },
-    { name = "huggingface-hub", specifier = ">=0.25.0" },
+    { name = "huggingface-hub", specifier = ">=1.19.0" },
     { name = "pyarrow", specifier = ">=17.0.0" },
 ]
 provides-extras = ["mirror"]

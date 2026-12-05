@@ -114,8 +114,11 @@ def _add_publish_args(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--hf-token",
-        default=os.environ.get("HF_TOKEN"),
-        help="Hugging Face write token (default: HF_TOKEN env var).",
+        default=None,
+        help=(
+            "Explicit Hugging Face write token (default: resolved via HF_OIDC_RESOURCE "
+            "or HF_TOKEN env var)."
+        ),
     )
     parser.add_argument(
         "--source-coop-s3-uri",
