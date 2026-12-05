@@ -33,9 +33,6 @@ dev = [
 docs = [
     "quartodoc>=0.11.0",
 ]
-release = [
-    "python-semantic-release>=10.0.0",
-]
 
 [project.scripts]
 dohmh-archive = "dohmh_archive.cli:main"
@@ -77,19 +74,3 @@ truthiness-test-of-none-union = "error"
 unsound-assignment = "error"
 unsound-return = "error"
 unsound-yield = "error"
-
-[tool.semantic_release]
-commit_parser = "conventional"
-commit_parser_options = { parse_squash_commits = true, ignore_merge_commits = true }
-major_on_zero = false
-
-[tool.semantic_release.branches.main]
-match = "main"
-prerelease = false
-
-[tool.semantic_release.remote]
-type = "github"
-token = { env = "GH_TOKEN" }
-
-[tool.semantic_release.publish]
-upload_to_vcs_release = true
