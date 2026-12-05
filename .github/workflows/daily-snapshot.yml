@@ -2,7 +2,7 @@ name: Daily Snapshot
 
 on:
   schedule:
-    - cron: "30 13 * * *"
+    - cron: "30 1,13 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -76,6 +76,11 @@ jobs:
           fi
           if [[ "${FORCE}" == "true" ]]; then
             args+=(--force)
+          fi
+          # Skip the slow CSV download when the source metadata is unchanged, except on the
+          # Sunday midday run, which always downloads to catch edits that don't bump rowsUpdatedAt.
+          if [[ "$(date -u +%u)" != "7" || "$(date -u +%H)" -lt 12 ]]; then
+            args+=(--skip-if-unchanged)
           fi
           uv run dohmh-archive "${args[@]}" | tee summary.json
 

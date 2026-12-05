@@ -51,6 +51,23 @@ def test_download_csv_retries_truncated_response(
     assert len(digest) == 64
 
 
+def test_fetch_source_row_count_parses_soda_response(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        fetch,
+        "_urlopen_with_retry",
+        lambda url, **kwargs: _FakeResponse(b'[{"count":"297028"}]', {}),
+    )
+    assert fetch.fetch_source_row_count("https://example.test/count") == 297028
+
+
+def test_fetch_source_row_count_rejects_bad_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        fetch, "_urlopen_with_retry", lambda url, **kwargs: _FakeResponse(b"[]", {})
+    )
+    with pytest.raises(ValueError, match="Unexpected row count"):
+        fetch.fetch_source_row_count("https://example.test/count")
+
+
 def test_download_csv_fails_if_always_truncated(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -12,19 +12,23 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from huggingface_hub import HfApi
+
 from dohmh_archive import __version__
-from dohmh_archive.fetch import fetch_snapshot
+from dohmh_archive.fetch import fetch_snapshot, fetch_source_metadata, fetch_source_row_count
 from dohmh_archive.manifest import (
     evaluate_publish_decision,
     load_manifest,
+    source_unchanged_reason,
 )
 from dohmh_archive.publish import (
     download_hf_snapshot,
+    fetch_hf_manifest,
     mirror_to_source_coop,
     publish_to_huggingface,
     stage_local_archive,
 )
-from dohmh_archive.schema import CSV_DOWNLOAD_URL, METADATA_URL
+from dohmh_archive.schema import CSV_DOWNLOAD_URL, METADATA_URL, ROW_COUNT_URL
 from dohmh_archive.transform import (
     DEFAULT_MAX_ROWS,
     DEFAULT_MIN_DISTINCT_CAMIS,
@@ -107,6 +111,11 @@ def _add_source_args(parser: argparse.ArgumentParser) -> None:
         "--metadata-url",
         default=METADATA_URL,
         help="Override Socrata view metadata JSON URL.",
+    )
+    parser.add_argument(
+        "--row-count-url",
+        default=ROW_COUNT_URL,
+        help="Override SODA count(*) URL used by --skip-if-unchanged.",
     )
 
 
@@ -456,9 +465,58 @@ def _cmd_publish(args: argparse.Namespace) -> int:
     return 0
 
 
+def _check_source_unchanged(args: argparse.Namespace, output_dir: Path) -> dict[str, Any] | None:
+    """Return a skip summary when live metadata and row count match the latest snapshot."""
+    hf_repo = args.hf_repo_id or None
+    if hf_repo is not None:
+        manifest = fetch_hf_manifest(HfApi(token=args.hf_token), hf_repo)
+    else:
+        manifest = load_manifest(output_dir / "manifest.json")
+
+    source_metadata = fetch_source_metadata(args.metadata_url)
+    row_count = fetch_source_row_count(args.row_count_url)
+    reason = source_unchanged_reason(
+        manifest,
+        rows_updated_at=source_metadata.get("rowsUpdatedAt"),
+        row_count=row_count,
+    )
+    if reason is None:
+        logger.info(
+            "Source changed or unverifiable (rowsUpdatedAt=%s, rows=%d); downloading CSV",
+            source_metadata.get("rowsUpdatedAt"),
+            row_count,
+        )
+        return None
+
+    logger.info("Skipping CSV download: %s", reason)
+    latest = manifest["snapshots"][-1]
+    return {
+        "record_date": latest.get("record_date"),
+        "row_count": latest.get("row_count"),
+        "distinct_camis": latest.get("distinct_camis"),
+        "parquet_path": None,
+        "parquet_bytes": latest.get("parquet_bytes"),
+        "parquet_sha256": latest.get("parquet_sha256"),
+        "should_publish": False,
+        "decision_reason": reason,
+        "dry_run": args.dry_run,
+        "hf_repo_id": hf_repo,
+        "hf_published": False,
+        "hf_commit_url": None,
+        "source_coop_s3_uri": args.source_coop_s3_uri or None,
+        "source_coop_mirrored_keys": [],
+    }
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
     output_dir = Path(args.output_dir)
     raw_dir = output_dir / "raw" if args.keep_csv else None
+
+    if args.skip_if_unchanged and args.csv is None and not args.force:
+        skipped = _check_source_unchanged(args, output_dir)
+        if skipped is not None:
+            _emit_output(skipped, as_json=args.json)
+            return 0
 
     with tempfile.TemporaryDirectory(prefix="dohmh-stage-") as stage_tmp:
         snapshot = _build_from_csv_or_fetch(
@@ -604,6 +662,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--keep-csv",
         action="store_true",
         help="Keep the downloaded raw CSV under <output-dir>/raw/.",
+    )
+    run_parser.add_argument(
+        "--skip-if-unchanged",
+        action="store_true",
+        help=(
+            "Skip the CSV download when the live rowsUpdatedAt and row count match the "
+            "latest archived snapshot. Ignored with --csv or --force."
+        ),
     )
     run_parser.add_argument("--json", action="store_true", help="Output result summary as JSON.")
     _add_source_args(run_parser)
