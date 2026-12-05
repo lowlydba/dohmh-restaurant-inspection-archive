@@ -19,6 +19,13 @@ NYC Open Data overwrites the city's restaurant inspection table daily, which rem
 
 ## How it works
 
+```{mermaid}
+flowchart LR
+  NYC["NYC Open Data<br/>Daily CSV"] --> PIPE["dohmh-archive<br/>Validate + Parquet"]
+  PIPE --> HF["Hugging Face<br/>Dated snapshots + latest/"]
+  HF -->|HTTP range reads| SITE["This Site<br/>DuckDB-WASM + Plot"]
+```
+
 ```{=html}
 <div class="overview-grid">
   <div class="overview-card">
