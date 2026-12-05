@@ -256,13 +256,14 @@ body.quarto-dark h4 code {
 
 /* Interactive controls (Observable Inputs) */
 [id^="ojs-cell"] form {
+  --input-width: min(46rem, 100%);
   --ctl-radius: 0.5rem;
   accent-color: #0057b8;
   margin: 1rem 0 2.5rem;
 }
 
 [id^="ojs-cell"] input[type="search"] {
-  width: min(34rem, 100%) !important;
+  width: min(46rem, 100%) !important;
   max-width: 100%;
   box-sizing: border-box;
   margin: 0.5rem 1.5rem 0.5rem 0;

@@ -65,7 +65,7 @@ db = {
 
 Neighborhood maps require valid `latitude`, `longitude`, and `nta` values. DOHMH occasionally emits `0.0, 0.0` when geocoding fails, and the archive keeps those sentinel zeroes intact so downstream spatial queries can handle them explicitly.
 
-::: {.chart-slot style="--slot-h: 340px"}
+::: {.chart-slot style="--slot-h: 610px"}
 ```{ojs}
 geoRows = db.query(`
   WITH venues AS (
