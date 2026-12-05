@@ -304,8 +304,10 @@ def run_backfill(
                         dry_run=dry_run,
                         allow_update_latest=False,
                     )
-                except ValueError as exc:
-                    reason = f"refused: {exc}"
+                except (ValueError, OSError) as exc:
+                    # Hub HTTP and connection errors derive from OSError.
+                    logger.error("Publish failed for capture %s: %s", capture.timestamp, exc)
+                    reason = f"publish failed: {str(exc)[:200]}"
                     failed = True
                 else:
                     decision = result.decision

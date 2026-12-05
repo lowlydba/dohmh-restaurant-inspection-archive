@@ -129,6 +129,24 @@ def test_run_backfill_reports_unpublishable_conflict_as_failure(
     assert items[0].failed is True
 
 
+def test_run_backfill_continues_after_publish_io_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dohmh_archive import backfill
+
+    def fake_publish(**kwargs: object) -> None:
+        raise OSError("hub unreachable")
+
+    monkeypatch.setattr(backfill, "publish_to_huggingface", fake_publish)
+    manifest = _make_archive(tmp_path)
+
+    items = list(
+        run_backfill(manifest, work_dir=tmp_path / "work", hf_repo_id="x/y", validation=RELAXED)
+    )
+    assert items[0].failed is True
+    assert "hub unreachable" in items[0].reason
+
+
 def test_other_error_tails_are_not_stripped(tmp_path: Path) -> None:
     tail = ERROR_TAIL.replace(b"Internal error", b"Forbidden").replace(b"500", b"403")
     manifest = _make_archive(tmp_path, tail=tail)
