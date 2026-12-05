@@ -1,0 +1,92 @@
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dohmh-archive"
+dynamic = ["version"]
+description = "Daily Parquet archive pipeline for NYC DOHMH Restaurant Inspection Results (43nn-pn8j)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+dependencies = [
+    "huggingface_hub>=1.19.0",
+    "pyarrow>=17.0.0",
+]
+
+[project.optional-dependencies]
+mirror = [
+    "boto3>=1.35.0",
+]
+
+[dependency-groups]
+dev = [
+    "boto3>=1.35.0",
+    "pyarrow-stubs>=17.0.0",
+    "pytest>=8.0.0",
+    "pyyaml>=6.0.0",
+    "ruff>=0.6.0",
+    "ty>=1.1.0",
+    "types-pyyaml>=6.0.0",
+    "zizmor>=1.0.0",
+]
+release = [
+    "python-semantic-release>=10.0.0",
+]
+
+[project.scripts]
+dohmh-archive = "dohmh_archive.cli:main"
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dohmh_archive"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ty.src]
+include = ["src", "tests"]
+
+[tool.ty.terminal]
+error-on-warning = true
+
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+disjoint-cast = "error"
+division-by-zero = "error"
+missing-direct-dependency = "error"
+missing-override-decorator = "error"
+missing-type-argument = "error"
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+possibly-unresolved-reference = "error"
+redundant-condition-strict = "error"
+truthiness-test-of-none-union = "error"
+unsound-assignment = "error"
+unsound-return = "error"
+unsound-yield = "error"
+
+[tool.semantic_release]
+commit_parser = "conventional"
+commit_parser_options = { parse_squash_commits = true, ignore_merge_commits = true }
+major_on_zero = false
+
+[tool.semantic_release.branches.main]
+match = "main"
+prerelease = false
+
+[tool.semantic_release.remote]
+type = "github"
+token = { env = "GH_TOKEN" }
+
+[tool.semantic_release.publish]
+upload_to_vcs_release = true

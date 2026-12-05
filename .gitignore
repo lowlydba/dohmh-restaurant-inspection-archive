@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.venv/
+dist/
+build/
+*.egg-info/
+
+# Local snapshot outputs and scratch data
+data/
+out/
+snapshots/
+latest/
+historical_archive/
+*.csv
+*.parquet
+manifest.json
+metadata.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

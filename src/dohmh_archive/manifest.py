@@ -1,0 +1,153 @@
+"""Manage manifest.json snapshot index and change detection."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from dohmh_archive.schema import DATASET_ID
+from dohmh_archive.transform import SnapshotBuildResult
+
+MANIFEST_SCHEMA_VERSION = 1
+
+
+@dataclass(frozen=True)
+class PublishDecision:
+    should_publish: bool
+    reason: str
+    update_latest: bool
+    already_archived_identical: bool = False
+
+
+def empty_manifest() -> dict[str, Any]:
+    return {
+        "schema_version": MANIFEST_SCHEMA_VERSION,
+        "dataset_id": DATASET_ID,
+        "latest_record_date": None,
+        "updated_at": None,
+        "snapshots": [],
+    }
+
+
+def load_manifest(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return empty_manifest()
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_manifest(manifest: dict[str, Any], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_suffix(path.suffix + ".part")
+    try:
+        tmp_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        tmp_path.replace(path)
+    except Exception:
+        if tmp_path.exists():
+            tmp_path.unlink()
+        raise
+
+
+def evaluate_publish_decision(
+    manifest: dict[str, Any],
+    *,
+    record_date: str,
+    csv_sha256: str,
+    force: bool = False,
+) -> PublishDecision:
+    snapshots: list[dict[str, Any]] = manifest.get("snapshots", [])
+    latest_entry = snapshots[-1] if snapshots else None
+    latest_record_date = manifest.get("latest_record_date") or (
+        latest_entry["record_date"] if latest_entry is not None else None
+    )
+
+    update_latest = latest_record_date is None or record_date >= latest_record_date
+
+    if force:
+        return PublishDecision(
+            should_publish=True,
+            reason="forced",
+            update_latest=update_latest,
+        )
+
+    existing_same_date = next(
+        (entry for entry in snapshots if entry.get("record_date") == record_date),
+        None,
+    )
+    if existing_same_date is not None:
+        if existing_same_date.get("csv_sha256") == csv_sha256:
+            return PublishDecision(
+                should_publish=False,
+                reason=f"record_date {record_date} already archived with identical CSV hash",
+                update_latest=False,
+                already_archived_identical=True,
+            )
+        return PublishDecision(
+            should_publish=False,
+            reason=(
+                f"record_date {record_date} already archived with a different CSV hash; "
+                "pass --force to overwrite an existing dated snapshot"
+            ),
+            update_latest=False,
+        )
+
+    if latest_entry is not None and latest_entry.get("csv_sha256") == csv_sha256:
+        return PublishDecision(
+            should_publish=False,
+            reason=(
+                f"CSV content unchanged since latest snapshot {latest_entry.get('record_date')}"
+            ),
+            update_latest=False,
+        )
+
+    return PublishDecision(
+        should_publish=True,
+        reason=f"new snapshot for record_date {record_date}",
+        update_latest=update_latest,
+    )
+
+
+def update_manifest(
+    manifest: dict[str, Any],
+    snapshot: SnapshotBuildResult,
+    *,
+    published_at: str | None = None,
+) -> dict[str, Any]:
+    now_iso = published_at or dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat().replace(
+        "+00:00", "Z"
+    )
+    source_meta = snapshot.metadata.get("source", {})
+    view_meta = source_meta.get("view_metadata", {})
+
+    new_entry: dict[str, Any] = {
+        "record_date": snapshot.record_date,
+        "parquet_path": f"snapshots/record_date={snapshot.record_date}/inspections.parquet",
+        "metadata_path": f"snapshots/record_date={snapshot.record_date}/metadata.json",
+        "row_count": snapshot.row_count,
+        "distinct_camis": snapshot.distinct_camis,
+        "parquet_bytes": snapshot.parquet_bytes,
+        "parquet_sha256": snapshot.parquet_sha256,
+        "csv_bytes": snapshot.csv_bytes,
+        "csv_sha256": snapshot.csv_sha256,
+        "source_rows_updated_at": view_meta.get("rowsUpdatedAt"),
+        "fetched_at": source_meta.get("fetched_at"),
+        "published_at": now_iso,
+    }
+
+    existing = [
+        entry
+        for entry in manifest.get("snapshots", [])
+        if entry.get("record_date") != snapshot.record_date
+    ]
+    existing.append(new_entry)
+    existing.sort(key=lambda item: item["record_date"])
+
+    return {
+        "schema_version": MANIFEST_SCHEMA_VERSION,
+        "dataset_id": DATASET_ID,
+        "latest_record_date": existing[-1]["record_date"],
+        "updated_at": now_iso,
+        "snapshots": existing,
+    }
