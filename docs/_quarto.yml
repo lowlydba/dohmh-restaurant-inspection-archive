@@ -1,6 +1,8 @@
 project:
   type: website
   output-dir: _site
+  resources:
+    - assets/fonts/*.woff2
 
 website:
   title: "DOHMH Inspection Archive"
@@ -60,6 +62,9 @@ format:
     theme:
       light: cosmo
       dark: darkly
+    mainfont: "Atkinson Hyperlegible"
+    monofont: "JetBrains Mono"
+    fontsize: 1.05rem
     highlight-style: github
     toc: true
     code-copy: true

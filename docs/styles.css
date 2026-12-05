@@ -1,3 +1,44 @@
+/* Self-hosted fonts (SIL OFL, see assets/fonts). */
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("assets/fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("assets/fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("assets/fonts/atkinson-hyperlegible-latin-400-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("assets/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("assets/fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
+}
+
 /* Hide Quarto's copy-code scaffold when an executable OJS cell has echo: false. */
 .code-copy-outer-scaffold:has(> .sourceCode.hidden) {
   display: none;
@@ -49,6 +90,15 @@
   border-radius: 0.25rem;
   margin-bottom: 1.25rem;
   font-size: 0.94rem;
+}
+
+body.quarto-dark .filter-summary {
+  color: #f1f3f5;
+  background: #262626;
+}
+
+body.quarto-dark [id^="ojs-cell"] svg {
+  background: transparent !important;
 }
 
 .sql-error {
@@ -215,4 +265,141 @@ body.quarto-dark h3 code,
 body.quarto-dark h4 code {
   color: #f8f9fa;
   background: transparent;
+}
+
+/* Interactive controls (Observable Inputs) */
+[id^="ojs-cell"] form {
+  --ctl-radius: 0.5rem;
+  accent-color: #0057b8;
+}
+
+[id^="ojs-cell"] select,
+[id^="ojs-cell"] textarea,
+[id^="ojs-cell"] input[type="text"],
+[id^="ojs-cell"] input[type="search"],
+[id^="ojs-cell"] input[type="number"] {
+  font: inherit;
+  color: var(--bs-body-color);
+  background-color: var(--bs-body-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--ctl-radius);
+  padding: 0.4rem 0.7rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+[id^="ojs-cell"] select:focus-visible,
+[id^="ojs-cell"] textarea:focus-visible,
+[id^="ojs-cell"] input:focus-visible,
+[id^="ojs-cell"] button:focus-visible {
+  outline: none;
+  border-color: #0057b8;
+  box-shadow: 0 0 0 0.2rem rgba(0, 87, 184, 0.35);
+}
+
+[id^="ojs-cell"] textarea {
+  font-family: var(--bs-font-monospace);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+[id^="ojs-cell"] button {
+  font: inherit;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: #0057b8;
+  border: 1px solid #0057b8;
+  border-radius: var(--ctl-radius);
+  padding: 0.45rem 1.1rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+[id^="ojs-cell"] button:hover:not(:disabled) {
+  background-color: #004494;
+  transform: translateY(-1px);
+}
+
+[id^="ojs-cell"] button:disabled {
+  color: var(--bs-secondary-color);
+  background-color: var(--bs-tertiary-bg);
+  border-color: var(--bs-border-color);
+  cursor: not-allowed;
+}
+
+[id^="ojs-cell"] table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+[id^="ojs-cell"] table thead th {
+  padding-left: 1.1rem;
+  background: var(--bs-tertiary-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+  position: sticky;
+  top: 0;
+}
+
+[id^="ojs-cell"] table tbody tr:nth-child(even) {
+  background: var(--bs-tertiary-bg);
+}
+
+[id^="ojs-cell"] table tbody tr:hover {
+  background: var(--bs-secondary-bg);
+}
+
+body.quarto-dark [id^="ojs-cell"] select,
+body.quarto-dark [id^="ojs-cell"] textarea,
+body.quarto-dark [id^="ojs-cell"] input[type="text"],
+body.quarto-dark [id^="ojs-cell"] input[type="search"],
+body.quarto-dark [id^="ojs-cell"] input[type="number"] {
+  color: #f1f3f5;
+  background-color: #1b1b1b;
+  border-color: #5a5a5a;
+}
+
+body.quarto-dark [id^="ojs-cell"] table {
+  border-color: #5a5a5a;
+}
+
+body.quarto-dark [id^="ojs-cell"] table thead th {
+  color: #f1f3f5;
+  background: #303030;
+  border-bottom-color: #5a5a5a;
+}
+
+body.quarto-dark [id^="ojs-cell"] table tbody tr {
+  color: #f1f3f5;
+  background: #1b1b1b;
+}
+
+body.quarto-dark [id^="ojs-cell"] table tbody tr:nth-child(even) {
+  background: #262626;
+}
+
+body.quarto-dark [id^="ojs-cell"] table tbody tr:hover {
+  background: #333333;
+}
+
+/* Observable Plot tooltips draw a white box; set text and box together so neither mode ends up white on white */
+[aria-label="tip"] text {
+  fill: #1a1a1a;
+}
+
+body.quarto-dark [aria-label="tip"] path {
+  fill: #262626;
+  stroke: #8a8a8a;
+}
+
+body.quarto-dark [aria-label="tip"] text {
+  fill: #f1f3f5;
+}
+
+body.quarto-dark [id^="ojs-cell"] button {
+  background-color: #2f7fd6;
+  border-color: #2f7fd6;
+  color: #0b1a2b;
 }
