@@ -261,7 +261,7 @@ def run_backfill(
     """
     source_dir = archive_dir or manifest_path.parent
     captures = load_captures(manifest_path)
-    if only:
+    if bool(only):
         captures = [c for c in captures if c.timestamp[:8] in only or c.timestamp in only]
 
     owns_work_dir = work_dir is None
@@ -294,7 +294,7 @@ def run_backfill(
             result: PublishResult | None = None
             failed = False
             reason = "built locally (no --hf-repo-id)"
-            if hf_repo_id:
+            if bool(hf_repo_id):
                 try:
                     result = publish_to_huggingface(
                         snapshot=snapshot,
