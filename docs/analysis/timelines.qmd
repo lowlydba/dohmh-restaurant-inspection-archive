@@ -65,6 +65,7 @@ db = {
 
 Neighborhood maps require valid `latitude`, `longitude`, and `nta` values. DOHMH occasionally emits `0.0, 0.0` when geocoding fails, and the archive keeps those sentinel zeroes intact so downstream spatial queries can handle them explicitly.
 
+::: {.chart-slot style="--slot-h: 610px"}
 ```{ojs}
 geoRows = db.query(`
   WITH venues AS (
@@ -116,11 +117,13 @@ Plot.plot({
 
 Inputs.table(geoRows)
 ```
+:::
 
 ## Newly permitted, uninspected cohort (`1900-01-01`)
 
 Establishments carrying `inspection_date = DATE '1900-01-01'` hold a permit in DOHMH records without a completed inspection yet. Tracking when a `camis` transitions from `1900-01-01` to a real inspection date provides an upper-bound signal for opening windows.
 
+::: {.chart-slot style="--slot-h: 260px"}
 ```{ojs}
 uninspectedByBoro = db.query(`
   SELECT
@@ -149,7 +152,9 @@ Plot.plot({
   ]
 })
 ```
+:::
 
+::: {.chart-slot style="--slot-h: 390px"}
 ```{ojs}
 uninspectedSample = db.query(`
   SELECT DISTINCT
@@ -171,6 +176,7 @@ viewof searchPermit = Inputs.search(uninspectedSample, {
 
 Inputs.table(searchPermit, { rows: 12 })
 ```
+:::
 
 ## Multi-snapshot SQL scaffold
 

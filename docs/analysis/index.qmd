@@ -88,11 +88,15 @@ viewof selectedGrade = Inputs.select(
 ```
 
 ```{ojs}
-viewof topN = Inputs.range([5, 25], {
-  label: "Top cuisines",
-  step: 1,
-  value: 12
-})
+viewof topN = {
+  const control = Inputs.range([5, 25], {
+    label: "Top cuisines",
+    step: 1,
+    value: 12
+  });
+  control.querySelectorAll("input").forEach((input) => input.setAttribute("aria-label", "Top cuisines"));
+  return control;
+}
 ```
 :::
 
@@ -134,6 +138,7 @@ html`<div class="filter-summary">
 
 Each establishment (`camis`) can appear across multiple inspections and grades in a snapshot; counts below reflect the active filter above.
 
+::: {.chart-slot style="--slot-h: 380px"}
 ```{ojs}
 boroGradeRows = db.query(`
   SELECT
@@ -172,11 +177,13 @@ Plot.plot({
   ]
 })
 ```
+:::
 
 ## Top cuisines by distinct establishments
 
 Updates live with the borough, grade, and top-N controls above.
 
+::: {.chart-slot style="--slot-h: 320px"}
 ```{ojs}
 topCuisineRows = db.query(`
   SELECT
@@ -207,11 +214,13 @@ Plot.plot({
   ]
 })
 ```
+:::
 
 ## Inspection score distribution
 
 This chart caps scores at 60 points to keep the main grading range readable, and excludes uninspected `1900-01-01` sentinel rows. Vertical markers mark 13 points (grade A ceiling) and 27 points (grade B ceiling).
 
+::: {.chart-slot style="--slot-h: 290px"}
 ```{ojs}
 scoreRows = db.query(`
   SELECT
@@ -244,11 +253,13 @@ Plot.plot({
   ]
 })
 ```
+:::
 
 ## Run DuckDB SQL
 
 Edit the query below and click Run query to execute arbitrary DuckDB SQL against the live `inspections` view in your browser.
 
+::: {.chart-slot style="--slot-h: 690px"}
 ```{ojs}
 viewof sqlText = Inputs.textarea({
   label: "SQL query",
@@ -283,3 +294,4 @@ sqlResult.ok
     </div>`
   : html`<div class="sql-error">${sqlResult.error}</div>`
 ```
+:::

@@ -1,3 +1,77 @@
+/* Self-hosted fonts (SIL OFL, see assets/fonts). */
+
+@font-face {
+  font-family: "Intel One Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("assets/fonts/intel-one-mono-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Intel One Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("assets/fonts/intel-one-mono-latin-700-normal.woff2") format("woff2");
+}
+
+/* Reserve space for async-rendered charts so the page does not jump when they load. */
+.chart-slot {
+  position: relative;
+  min-height: var(--slot-h, 300px);
+  margin-bottom: 1rem;
+}
+
+/* Spinner placeholder, removed once a plot, table or form renders in the slot. */
+.chart-slot::before {
+  content: "Loading\2026";
+  position: absolute;
+  top: calc(var(--slot-h, 300px) / 2 + 0.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.85rem;
+  color: #595959;
+  pointer-events: none;
+}
+
+.chart-slot::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--slot-h, 300px) / 2 - 1.5rem);
+  left: 50%;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-left: -0.75rem;
+  border: 3px solid rgba(128, 128, 128, 0.3);
+  border-top-color: #0057b8;
+  border-radius: 50%;
+  animation: chart-slot-spin 0.9s linear infinite;
+  pointer-events: none;
+}
+
+.chart-slot:has(svg, figure, form, table)::before,
+.chart-slot:has(svg, figure, form, table)::after {
+  display: none;
+}
+
+body.quarto-dark .chart-slot::before {
+  color: #b8b8b8;
+}
+
+body.quarto-dark .chart-slot::after {
+  border-color: rgba(255, 255, 255, 0.25);
+  border-top-color: #6ea8fe;
+}
+
+@keyframes chart-slot-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-slot::after { animation: none; }
+}
+
 /* Hide Quarto's copy-code scaffold when an executable OJS cell has echo: false. */
 .code-copy-outer-scaffold:has(> .sourceCode.hidden) {
   display: none;
@@ -49,6 +123,19 @@
   border-radius: 0.25rem;
   margin-bottom: 1.25rem;
   font-size: 0.94rem;
+}
+
+body.quarto-dark .filter-summary {
+  color: #f1f3f5;
+  background: #262626;
+}
+
+body.quarto-dark [id^="ojs-cell"] form > div {
+  background: transparent;
+}
+
+body.quarto-dark [id^="ojs-cell"] svg {
+  background: transparent !important;
 }
 
 .sql-error {
@@ -143,4 +230,239 @@ a.overview-card:hover {
   color: var(--bs-secondary-color);
   margin: 0;
   line-height: 1.45;
+}
+
+/* Mermaid nodes: keep dark text on a light fill so contrast holds in both themes. */
+.node rect,
+.node polygon,
+.node path,
+.node circle {
+  fill: #eef3fb !important;
+  stroke: #0057b8 !important;
+}
+
+.node foreignObject div,
+.node foreignObject span,
+.node foreignObject p,
+.node .nodeLabel,
+.node .label {
+  color: #1a1a1a !important;
+}
+
+h1 code,
+h2 code,
+h3 code,
+h4 code {
+  color: var(--bs-body-color);
+}
+
+/* Dark-mode link and button colors that clear WCAG AA on the darkly background. */
+body.quarto-dark .nav-page a,
+body.quarto-dark .nav-page-text,
+body.quarto-dark .quarto-page-breadcrumbs a,
+body.quarto-dark .breadcrumb-item a,
+body.quarto-dark #title-block-header nav a,
+body.quarto-dark .nav-tabs .nav-link {
+  color: #8db8f0;
+}
+
+body.quarto-dark .nav-tabs .nav-link.active {
+  color: var(--bs-body-color);
+}
+
+body.quarto-dark .btn-outline-secondary {
+  color: #dee2e6;
+  border-color: #adb5bd;
+}
+
+body.quarto-dark .btn-outline-secondary:hover {
+  color: #212529;
+  background-color: #dee2e6;
+}
+
+body.quarto-dark .node foreignObject div,
+body.quarto-dark .node foreignObject span,
+body.quarto-dark .node foreignObject p,
+body.quarto-dark .node .nodeLabel,
+body.quarto-dark .node .label {
+  color: #f8f9fa !important;
+}
+
+body.quarto-dark .node rect,
+body.quarto-dark .node polygon,
+body.quarto-dark .node path,
+body.quarto-dark .node circle {
+  fill: #2b3e50 !important;
+  stroke: #8db8f0 !important;
+}
+
+body.quarto-dark h1 code,
+body.quarto-dark h2 code,
+body.quarto-dark h3 code,
+body.quarto-dark h4 code {
+  color: #f8f9fa;
+  background: transparent;
+}
+
+/* Interactive controls (Observable Inputs) */
+[id^="ojs-cell"] form {
+  --input-width: min(46rem, 100%);
+  --ctl-radius: 0.5rem;
+  accent-color: #0057b8;
+  margin: 1rem 0 2.5rem;
+}
+
+[id^="ojs-cell"] input[type="search"] {
+  width: min(46rem, 100%) !important;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0.5rem 1.5rem 0.5rem 0;
+}
+
+[id^="ojs-cell"] form > div:has(> table) {
+  margin-top: 1.5rem;
+  border-radius: var(--ctl-radius);
+  background: transparent;
+}
+
+[id^="ojs-cell"] table th,
+[id^="ojs-cell"] table td {
+  padding: 0.45rem 0.9rem;
+}
+
+[id^="ojs-cell"] select,
+[id^="ojs-cell"] textarea,
+[id^="ojs-cell"] input[type="text"],
+[id^="ojs-cell"] input[type="search"],
+[id^="ojs-cell"] input[type="number"] {
+  font: inherit;
+  color: var(--bs-body-color);
+  background-color: var(--bs-body-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--ctl-radius);
+  padding: 0.4rem 0.7rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+[id^="ojs-cell"] select:focus-visible,
+[id^="ojs-cell"] textarea:focus-visible,
+[id^="ojs-cell"] input:focus-visible,
+[id^="ojs-cell"] button:focus-visible {
+  outline: none;
+  border-color: #0057b8;
+  box-shadow: 0 0 0 0.2rem rgba(0, 87, 184, 0.35);
+}
+
+[id^="ojs-cell"] textarea {
+  font-family: var(--bs-font-monospace);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+[id^="ojs-cell"] button {
+  font: inherit;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: #0057b8;
+  border: 1px solid #0057b8;
+  border-radius: var(--ctl-radius);
+  padding: 0.45rem 1.1rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+[id^="ojs-cell"] button:hover:not(:disabled) {
+  background-color: #004494;
+  transform: translateY(-1px);
+}
+
+[id^="ojs-cell"] button:disabled {
+  color: var(--bs-secondary-color);
+  background-color: var(--bs-tertiary-bg);
+  border-color: var(--bs-border-color);
+  cursor: not-allowed;
+}
+
+[id^="ojs-cell"] table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+[id^="ojs-cell"] table thead th {
+  padding-left: 1.1rem;
+  background: var(--bs-tertiary-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+  position: sticky;
+  top: 0;
+}
+
+[id^="ojs-cell"] table tbody tr:nth-child(even) {
+  background: var(--bs-tertiary-bg);
+}
+
+[id^="ojs-cell"] table tbody tr:hover {
+  background: var(--bs-secondary-bg);
+}
+
+body.quarto-dark [id^="ojs-cell"] select,
+body.quarto-dark [id^="ojs-cell"] textarea,
+body.quarto-dark [id^="ojs-cell"] input[type="text"],
+body.quarto-dark [id^="ojs-cell"] input[type="search"],
+body.quarto-dark [id^="ojs-cell"] input[type="number"] {
+  color: #f1f3f5;
+  background-color: #1b1b1b;
+  border-color: #5a5a5a;
+}
+
+body.quarto-dark [id^="ojs-cell"] table {
+  border-color: #5a5a5a;
+}
+
+body.quarto-dark [id^="ojs-cell"] table thead th {
+  color: #f1f3f5;
+  background: #303030;
+  border-bottom-color: #5a5a5a;
+}
+
+body.quarto-dark [id^="ojs-cell"] table tbody tr {
+  color: #f1f3f5;
+  background: #1b1b1b;
+}
+
+body.quarto-dark [id^="ojs-cell"] table tbody tr:nth-child(even) {
+  background: #262626;
+}
+
+body.quarto-dark [id^="ojs-cell"] table tbody tr:hover {
+  background: #333333;
+}
+
+/* Observable Plot tooltips draw a white box; set text and box together so neither mode ends up white on white */
+[aria-label="tip"] text {
+  fill: #1a1a1a;
+}
+
+body.quarto-dark [aria-label="tip"] path {
+  fill: #262626;
+  stroke: #8a8a8a;
+}
+
+body.quarto-dark [aria-label="tip"] text {
+  fill: #f1f3f5;
+}
+
+body.quarto-dark [id^="ojs-cell"] button {
+  background-color: #6cb0ff;
+  border-color: #6cb0ff;
+  color: #0b1a2b;
+}
+
+body.quarto-dark [id^="ojs-cell"] button:hover:not(:disabled) {
+  background-color: #8cc4ff;
+  border-color: #8cc4ff;
+  color: #0b1a2b;
 }
