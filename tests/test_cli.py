@@ -95,6 +95,42 @@ def test_cli_run_skips_download_when_source_unchanged(
         main(argv)
 
 
+@pytest.mark.parametrize("extra", [[], ["--source-coop-s3-uri", "s3://example-bucket/dohmh"]])
+def test_cli_run_downloads_when_check_cannot_skip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, extra: list[str]
+) -> None:
+    from dohmh_archive import cli
+
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    (out_dir / "manifest.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "dataset_id": "43nn-pn8j",
+                "latest_record_date": "2026-12-04",
+                "snapshots": [
+                    {"record_date": "2026-12-04", "source_rows_updated_at": 100, "row_count": 5}
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli, "fetch_source_metadata", lambda url: {"rowsUpdatedAt": 100})
+
+    def _count(url: str) -> int:
+        if not extra:
+            raise RuntimeError("503")
+        return 5
+
+    monkeypatch.setattr(cli, "fetch_source_row_count", _count)
+    monkeypatch.setattr(cli, "fetch_snapshot", lambda *a, **k: (_ for _ in ()).throw(KeyError()))
+
+    argv = ["run", "--output-dir", str(out_dir), "--dry-run", "--skip-if-unchanged", *extra]
+    with pytest.raises(KeyError):
+        main(argv)
+
+
 def test_cli_run_dry_run_with_local_csv(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     csv_path = _write_csv(tmp_path / "source.csv", SAMPLE_ROWS)
     out_dir = tmp_path / "out"

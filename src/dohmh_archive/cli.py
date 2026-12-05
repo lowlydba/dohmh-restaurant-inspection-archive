@@ -473,8 +473,16 @@ def _check_source_unchanged(args: argparse.Namespace, output_dir: Path) -> dict[
     else:
         manifest = load_manifest(output_dir / "manifest.json")
 
-    source_metadata = fetch_source_metadata(args.metadata_url)
-    row_count = fetch_source_row_count(args.row_count_url)
+    if args.source_coop_s3_uri:
+        logger.info("Source Cooperative mirror configured; downloading CSV to allow mirror repair")
+        return None
+
+    try:
+        source_metadata = fetch_source_metadata(args.metadata_url)
+        row_count = fetch_source_row_count(args.row_count_url)
+    except Exception as exc:
+        logger.warning("Source change check failed (%s); downloading CSV", exc)
+        return None
     reason = source_unchanged_reason(
         manifest,
         rows_updated_at=source_metadata.get("rowsUpdatedAt"),
