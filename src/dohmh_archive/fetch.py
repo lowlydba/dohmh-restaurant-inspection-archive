@@ -19,7 +19,7 @@ from dohmh_archive.schema import CSV_DOWNLOAD_URL, METADATA_URL, ROW_COUNT_URL
 logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT_SECONDS = 120
-DEFAULT_MAX_RETRIES = 3
+DEFAULT_MAX_RETRIES = 5
 DEFAULT_CHUNK_SIZE = 1024 * 1024
 PROGRESS_LOG_INTERVAL_BYTES = 25 * 1024 * 1024
 USER_AGENT = f"dohmh-restaurant-inspection-archive/{__version__}"
