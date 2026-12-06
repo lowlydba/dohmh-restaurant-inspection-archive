@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import http.client
 import json
 import logging
 import time
@@ -61,7 +62,7 @@ def _urlopen_with_retry(
     for attempt in range(1, max_retries + 1):
         try:
             return urllib.request.urlopen(request, timeout=timeout)
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
             last_error = exc
             if attempt == max_retries:
                 break
@@ -233,7 +234,13 @@ def download_csv(
                 digest[:12],
             )
             return digest, total_bytes
-        except (urllib.error.URLError, TimeoutError, OSError, RuntimeError) as exc:
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            OSError,
+            RuntimeError,
+            http.client.HTTPException,
+        ) as exc:
             last_error = exc
             if tmp_path.exists():
                 tmp_path.unlink()
