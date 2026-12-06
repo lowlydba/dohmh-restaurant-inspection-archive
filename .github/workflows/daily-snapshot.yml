@@ -2,7 +2,10 @@ name: Daily Snapshot
 
 on:
   schedule:
-    - cron: "30 1,13 * * *"
+    # The source doesn't update on weekends: run twice on weekdays (01:30 UTC covers the
+    # prior US evening, so Tue-Sat), plus a single Sunday midday true-up.
+    - cron: "30 1 * * 2-6"
+    - cron: "30 13 * * 0-5"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -59,9 +62,22 @@ jobs:
       #     role-to-assume: ${{ vars.SOURCE_COOP_ROLE_ARN }}
       #     aws-region: ${{ vars.SOURCE_COOP_REGION || 'us-west-2' }}
 
+      - name: Choose download mode
+        id: mode
+        # The Sunday midday run always downloads the CSV to catch edits that don't bump
+        # rowsUpdatedAt. Every other run skips the download when the source metadata is unchanged.
+        run: |
+          if [[ "$(date -u +%u)" == "7" && "$((10#$(date -u +%H)))" -ge 12 ]]; then
+            echo "Sunday true-up: forcing a full CSV download"
+            echo "skip_if_unchanged=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip_if_unchanged=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run archive CLI
         env:
           HF_REPO_ID: ${{ vars.HF_REPO_ID }}
+          SKIP_IF_UNCHANGED: ${{ steps.mode.outputs.skip_if_unchanged }}
           # SOURCE_COOP_S3_URI: ${{ vars.SOURCE_COOP_S3_URI }}
           # SOURCE_COOP_ENDPOINT_URL: ${{ vars.SOURCE_COOP_ENDPOINT_URL }}
           # SOURCE_COOP_REGION: ${{ vars.SOURCE_COOP_REGION }}
@@ -77,9 +93,7 @@ jobs:
           if [[ "${FORCE}" == "true" ]]; then
             args+=(--force)
           fi
-          # Skip the slow CSV download when the source metadata is unchanged, except on the
-          # Sunday midday run, which always downloads to catch edits that don't bump rowsUpdatedAt.
-          if [[ "$(date -u +%u)" != "7" || "$(date -u +%H)" -lt 12 ]]; then
+          if [[ "${SKIP_IF_UNCHANGED}" == "true" ]]; then
             args+=(--skip-if-unchanged)
           fi
           uv run dohmh-archive "${args[@]}" | tee summary.json
