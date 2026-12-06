@@ -5,7 +5,7 @@ from __future__ import annotations
 import http.client
 import io
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 import pytest
 
@@ -58,6 +58,7 @@ def test_download_csv_retries_incomplete_read(
     full_body = b"CAMIS,DBA\n1,JOES\n"
 
     class _DroppedResponse(_FakeResponse):
+        @override
         def read(self, size: int = -1) -> bytes:
             raise http.client.IncompleteRead(b"CAMIS", 100)
 
