@@ -99,28 +99,39 @@ jobs:
           uv run dohmh-archive "${args[@]}" | tee summary.json
 
       - name: Write step summary
-        if: always() && hashFiles('summary.json') != ''
+        if: always()
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json
           from pathlib import Path
 
-          data = json.loads(Path("summary.json").read_text(encoding="utf-8"))
           print("### Daily DOHMH Snapshot\n")
-          print("| Field | Value |")
-          print("| --- | --- |")
-          for key in (
-              "record_date",
-              "row_count",
-              "distinct_camis",
-              "parquet_bytes",
-              "should_publish",
-              "decision_reason",
-              "dry_run",
-              "hf_repo_id",
-              "hf_published",
-              "hf_commit_url",
-              "source_coop_s3_uri",
-          ):
-              print(f"| `{key}` | `{data.get(key)}` |")
+          summary_path = Path("summary.json")
+          try:
+              raw_summary = summary_path.read_text(encoding="utf-8")
+              data = json.loads(raw_summary) if raw_summary.strip() else None
+          except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+              data = None
+
+          if isinstance(data, dict):
+              print("| Field | Value |")
+              print("| --- | --- |")
+              for key in (
+                  "record_date",
+                  "row_count",
+                  "distinct_camis",
+                  "parquet_bytes",
+                  "should_publish",
+                  "decision_reason",
+                  "dry_run",
+                  "hf_repo_id",
+                  "hf_published",
+                  "hf_commit_url",
+                  "source_coop_s3_uri",
+              ):
+                  print(f"| `{key}` | `{data.get(key)}` |")
+          else:
+              print("> [!WARNING]")
+              print("> The archive CLI did not produce a valid JSON summary.")
+              print("> Check the Run archive CLI step for the failure.")
           PY
