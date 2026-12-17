@@ -10,6 +10,7 @@ from typing import Any, override
 import pytest
 
 from dohmh_archive import fetch
+from dohmh_archive.schema import CSV_DOWNLOAD_URL
 
 
 class _FakeResponse:
@@ -25,6 +26,15 @@ class _FakeResponse:
 
     def __exit__(self, *args: object) -> None:
         return None
+
+
+def test_csv_download_url_uses_socrata_v3_export() -> None:
+    assert (
+        CSV_DOWNLOAD_URL
+        == "https://data.cityofnewyork.us/api/v3/views/43nn-pn8j/export.csv"
+    )
+    assert "/api/views/" not in CSV_DOWNLOAD_URL
+    assert "/rows.csv" not in CSV_DOWNLOAD_URL
 
 
 def test_download_csv_retries_truncated_response(

@@ -8,9 +8,7 @@ import pyarrow as pa
 
 DATASET_ID = "43nn-pn8j"
 DATASET_NAME = "DOHMH New York City Restaurant Inspection Results"
-CSV_DOWNLOAD_URL = (
-    f"https://data.cityofnewyork.us/api/views/{DATASET_ID}/rows.csv?accessType=DOWNLOAD"
-)
+CSV_DOWNLOAD_URL = f"https://data.cityofnewyork.us/api/v3/views/{DATASET_ID}/export.csv"
 METADATA_URL = f"https://data.cityofnewyork.us/api/views/{DATASET_ID}.json"
 ROW_COUNT_URL = f"https://data.cityofnewyork.us/resource/{DATASET_ID}.json?$select=count(*)"
 
