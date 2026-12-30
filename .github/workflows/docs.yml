@@ -76,20 +76,20 @@ jobs:
           exit 1
 
       - name: Accessibility check (light mode)
-        uses: lowlysre/pa11y-ci-action@84174759cd514bd3ea3bcaa30dc1798dde81f713 # v1.1.0
+        uses: lowlysre/pa11y-ci-action@0ba782823edbef6de46a06888e9011c3e98b7c57 # v1.2.0
         with:
           config: .pa11y/light.json
           comment-id: pa11y-light
 
       - name: Accessibility check (dark mode)
-        uses: lowlysre/pa11y-ci-action@84174759cd514bd3ea3bcaa30dc1798dde81f713 # v1.1.0
+        uses: lowlysre/pa11y-ci-action@0ba782823edbef6de46a06888e9011c3e98b7c57 # v1.2.0
         with:
           config: .pa11y/dark.json
           comment-id: pa11y-dark
 
       - name: Upload Pages artifact
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: docs/_site
 
